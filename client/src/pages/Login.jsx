@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import axios from 'axios'
+import { api } from '../lib/api'
 import bgImage from '../assets/bookshop.jpg'
 
 /* ── Floating hearts + sparkles canvas ───────────────────────────────────── */
@@ -170,7 +170,7 @@ export default function Login() {
   const submit = async (e) => {
     e.preventDefault(); setLoading(true); setError('')
     try {
-      const res = await axios.post('https://brewreads-api.onrender.com/api/auth/login', form)
+      const res = await api.post('/auth/login', form)
       loginUser(res.data.user, res.data.token)
       const pendingMood = sessionStorage.getItem('brewreads_pending_mood')
       navigate(pendingMood ? '/mood-entry' : '/mood')

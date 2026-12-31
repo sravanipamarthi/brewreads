@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import axios from 'axios'
+import { api } from '../lib/api'
 import bgImage from '../assets/bookshop.jpg'
 
 /* ── Floating hearts + sparks — same as Login ─────────────────── */
@@ -71,7 +71,7 @@ const FloatingElements = () => {
 /* ── Password strength meter ──────────────────────────────────── */
 const StrengthMeter = ({ password, theme }) => {
   const checks = [
-    password.length >= 8,
+    password.length >= 12,
     /[A-Z]/.test(password),
     /[0-9]/.test(password),
     /[^a-zA-Z0-9]/.test(password),
@@ -146,10 +146,10 @@ export default function Signup() {
 
   const submit = async (e) => {
     e.preventDefault()
-    if (form.password.length < 6) { setError('Password must be at least 6 characters'); return }
+    if (form.password.length < 12 || new TextEncoder().encode(form.password).length > 72) { setError('Use at least 12 characters (maximum 72 UTF-8 bytes)'); return }
     setLoading(true); setError('')
     try {
-      const res = await axios.post('https://brewreads-api.onrender.com/api/auth/signup', form)
+      const res = await api.post('/auth/signup', form)
       loginUser(res.data.user, res.data.token)
       const pendingMood = sessionStorage.getItem('brewreads_pending_mood')
       navigate(pendingMood ? '/mood-entry' : '/mood')
@@ -223,7 +223,7 @@ export default function Signup() {
               <span style={fIcon}>🔒</span>
               <div style={{ flex:1 }}>
                 <input className="inp" style={inp} type="password"
-                  placeholder="create a password"
+                  placeholder="12+ characters"
                   value={form.password}
                   onChange={e => setForm(f=>({...f,password:e.target.value}))}
                   required/>

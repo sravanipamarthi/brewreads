@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import axios from 'axios'
+import { api } from '../lib/api'
 import { useMood } from '../context/MoodContext'
 import { THEMES } from '../styles/themes'
 import SpotifyPlayer from '../components/SpotifyPlayer'
@@ -18,11 +18,10 @@ const BookCard = ({ book, theme, index, onSave, saved }) => {
   }
 
   const handleRead = () => {
-    if (book.previewLink) {
-      window.open(book.previewLink, '_blank')
-    } else if (book.infoLink) {
-      window.open(book.infoLink, '_blank')
-    }
+    try {
+      const url = new URL(book.previewLink || book.infoLink)
+      if (url.protocol === 'https:') window.open(url.href, '_blank', 'noopener,noreferrer')
+    } catch { /* No safe link available. */ }
   }
 
   return (
@@ -104,7 +103,7 @@ const BookCard = ({ book, theme, index, onSave, saved }) => {
                 boxShadow: `0 4px 16px ${theme.glow}` }}
               className="read-btn"
             >
-              {book.previewLink ? 'Read preview →' : 'View on Google Books →'}
+              {book.previewLink ? 'Read preview →' : 'View book →'}
             </button>
             <button
               onClick={handleSave}
@@ -131,7 +130,8 @@ const BookCard = ({ book, theme, index, onSave, saved }) => {
 ════════════════════════════════════════════════════════════════ */
 export default function Books() {
   const navigate = useNavigate()
-  const { mood, musicEnabled } = useMood()
+  const { mood: currentMood } = useMood()
+  const mood = currentMood || 'cozy'
   const theme = THEMES[mood] || THEMES.cozy
 
   const [books, setBooks]         = useState([])
@@ -139,35 +139,46 @@ export default function Books() {
   const [loading, setLoading]     = useState(true)
   const [savedBooks, setSavedBooks] = useState(new Set())
   const [visible, setVisible]     = useState(false)
-  const [showPlayer, setShowPlayer] = useState(musicEnabled)
+  const [query, setQuery] = useState('')
+  const [searchField, setSearchField] = useState('all')
+  const [searchMode, setSearchMode] = useState(false)
+  const [error, setError] = useState('')
+  const [saveError, setSaveError] = useState('')
   const description = sessionStorage.getItem('brewreads_description') || ''
 
   useEffect(() => {
-    loadBooks()
-    setTimeout(() => setVisible(true), 100)
+    try {
+      const stored = JSON.parse(sessionStorage.getItem('brewreads_books') || 'null')
+      if (stored && Array.isArray(stored.books)) {
+        setBooks(stored.books)
+        setAiNote(stored.aiNote || '')
+      } else setSearchMode(true)
+    } catch { setSearchMode(true) }
+    setLoading(false)
+    const timer = setTimeout(() => setVisible(true), 100)
+    return () => clearTimeout(timer)
   }, [])
 
-  const loadBooks = () => {
-    // Load from sessionStorage (set by Describe page)
-    const stored = sessionStorage.getItem('brewreads_books')
-    if (stored) {
-      const data = JSON.parse(stored)
-      setBooks(data.books || data || [])
-      setAiNote(data.aiNote || data.message || '')
-      setLoading(false)
-    } else {
-      // Fallback — refetch if no data
-      navigate('/describe')
-    }
+  const handleSearch = async event => {
+    event.preventDefault()
+    if (query.trim().length < 2 || loading) return
+    setLoading(true); setError(''); setSaveError(''); setSearchMode(true); setAiNote(''); setBooks([])
+    try {
+      const { data } = await api.get('/books/search', { params: { q: query.trim(), field: searchField } })
+      setBooks(data.books || [])
+    } catch (err) { setError(err.response?.data?.message || 'Search unavailable. Please try again.') }
+    finally { setLoading(false) }
   }
 
   const handleSave = async (book) => {
+    setSaveError('')
     try {
-      const token = localStorage.getItem('token')
-      await axios.post(
-        'https://brewreads-api.onrender.com/api/books/save',
+      const token = sessionStorage.getItem('token')
+      await api.post(
+        '/books/save',
         {
           mood,
+          googleId: book.googleId,
           title:       book.title,
           authors:     book.authors,
           thumbnail:   book.thumbnail,
@@ -181,7 +192,7 @@ export default function Books() {
       )
       setSavedBooks(prev => new Set([...prev, book.title]))
     } catch (err) {
-      console.error('Save failed:', err)
+      setSaveError(err.response?.data?.message || 'Could not save book. Try again.')
     }
   }
 
@@ -198,7 +209,7 @@ export default function Books() {
 
         {/* Nav row */}
         <div style={navRow}>
-          <button onClick={() => navigate('/describe')}
+          <button onClick={() => navigate(currentMood ? '/describe' : '/mood')}
             style={{ ...navBtn, color: theme.subtext, borderColor: theme.cardBorder }}
             className="nav-btn">
             ← describe
@@ -221,8 +232,25 @@ export default function Books() {
 
         {/* Heading */}
         <h1 style={{ ...heading, color: theme.text, fontFamily: theme.font }}>
-          {loading ? 'finding your reads…' : 'here\'s what I found for you'}
+          {loading ? 'finding your reads…' : searchMode ? 'Find your next read' : 'here\'s what I found for you'}
         </h1>
+
+        <form onSubmit={handleSearch} style={{ display:'flex', flexWrap:'wrap', gap:10, margin:'22px 0' }}>
+          <label style={{ flex:'1 1 220px', color:theme.text }}>
+            <span style={{ display:'block', marginBottom:6 }}>Search books</span>
+            <input aria-label="Search books" value={query} onChange={e=>setQuery(e.target.value)} required minLength={2} maxLength={120} placeholder="Title, author, or genre" style={{ width:'100%', boxSizing:'border-box', background:theme.card, color:theme.text, border:'1px solid '+theme.cardBorder, borderRadius:12, padding:13 }} />
+          </label>
+          <label style={{ color:theme.text }}>
+            <span style={{ display:'block', marginBottom:6 }}>Search by</span>
+            <select value={searchField} onChange={e=>setSearchField(e.target.value)} style={{ background:'#241b30', color:'#fff', padding:13, borderRadius:12, border:'1px solid '+theme.cardBorder }}>
+              <option value="all">Everything</option><option value="title">Title</option><option value="author">Author</option><option value="genre">Genre</option>
+            </select>
+          </label>
+          <button disabled={loading} style={{ ...readBtn, alignSelf:'end', background:theme.btnBg, color:theme.btnText, padding:'13px 20px' }}>Search</button>
+        </form>
+        <button onClick={()=>navigate(currentMood ? '/describe' : '/mood')} style={{ ...navBtn, color:theme.primary, borderColor:theme.cardBorder, marginBottom:15 }}>Get mood recommendations</button>
+        {error && <p role="alert" style={{ color:theme.text }}>{error}</p>}
+        {saveError && <p role="alert" style={{ color:theme.text }}>{saveError}</p>}
 
         {/* AI personal note */}
         {aiNote && !loading && (
@@ -236,7 +264,7 @@ export default function Books() {
         )}
 
         {/* User's description recap */}
-        {description && !loading && (
+        {description && !loading && !searchMode && (
           <div style={{ ...descRecap, color: theme.subtext }}>
             <span style={{ opacity: 0.5 }}>you said: </span>
             <em>"{description.slice(0, 80)}{description.length > 80 ? '…' : ''}"</em>
@@ -278,12 +306,12 @@ export default function Books() {
           <div style={emptyWrap}>
             <span style={{ fontSize: 48 }}>{theme.emoji}</span>
             <p style={{ color: theme.text, fontSize: 16, margin: '12px 0 6px' }}>
-              Hmm, couldn't find the right match
+              {searchMode ? 'Search the catalog to find your next book.' : "Hmm, couldn't find the right match"}
             </p>
             <p style={{ color: theme.subtext, fontSize: 13, fontStyle: 'italic' }}>
-              Try describing it differently
+              {searchMode ? "Try a title, author or genre." : "Try describing it differently."}
             </p>
-            <button onClick={() => navigate('/describe')}
+            <button onClick={() => navigate(currentMood ? '/describe' : '/mood')}
               style={{ ...retryBtn, background: theme.btnBg, color: theme.btnText,
                 boxShadow: `0 4px 20px ${theme.glow}` }}
               className="retry-btn">
@@ -295,7 +323,7 @@ export default function Books() {
         {/* Footer */}
         {!loading && (
           <p style={{ ...footNote, color: theme.subtext }}>
-            ✦ &nbsp; {books.length} reads found &nbsp;·&nbsp; matched to your {theme.name.toLowerCase()} mood
+            ✦ &nbsp; {books.length} reads found &nbsp;·&nbsp; {searchMode ? "catalog results" : "recommendations for your mood"}
           </p>
         )}
       </div>

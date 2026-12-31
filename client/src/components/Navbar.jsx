@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import axios from 'axios'
+import { api } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { useMood } from '../context/MoodContext'
 import { THEMES } from '../styles/themes'
@@ -38,7 +38,7 @@ const StatCard = ({ value, label, theme }) => (
    SIDE DRAWER
 ════════════════════════════════════════════════════════════════ */
 const ProfileDrawer = ({ open, onClose, theme }) => {
-  const { user, logoutUser } = useAuth()
+  const { user, logoutUser, loginUser } = useAuth()
   const { clearMood } = useMood()
   const navigate = useNavigate()
 
@@ -56,8 +56,8 @@ const ProfileDrawer = ({ open, onClose, theme }) => {
 
   const fetchStats = async () => {
     try {
-      const token = localStorage.getItem('token')
-      const res = await axios.get('https://brewreads-api.onrender.com/api/books/shelf', {
+      const token = sessionStorage.getItem('token')
+      const res = await api.get('/books/shelf', {
         headers: { Authorization: `Bearer ${token}` }
       })
       const readings = res.data.readings || []
@@ -83,14 +83,15 @@ const ProfileDrawer = ({ open, onClose, theme }) => {
   const handleChangePassword = async () => {
     if (!pwForm.current || !pwForm.newPw) { setPwMsg('Fill in all fields'); return }
     if (pwForm.newPw !== pwForm.confirm)  { setPwMsg('Passwords don\'t match'); return }
-    if (pwForm.newPw.length < 6)          { setPwMsg('Min 6 characters'); return }
+    if (pwForm.newPw.length < 12 || new TextEncoder().encode(pwForm.newPw).length > 72)          { setPwMsg('Use 12+ characters (max 72 UTF-8 bytes)'); return }
     setPwLoading(true); setPwMsg('')
     try {
-      const token = localStorage.getItem('token')
-      await axios.patch('https://brewreads-api.onrender.com/api/auth/change-password',
+      const token = sessionStorage.getItem('token')
+      const { data } = await api.patch('/auth/change-password',
         { currentPassword: pwForm.current, newPassword: pwForm.newPw },
         { headers: { Authorization: `Bearer ${token}` } }
       )
+      loginUser(data.user, data.token)
       setPwMsg('✓ Password changed successfully!')
       setPwForm({ current: '', newPw: '', confirm: '' })
     } catch (err) {
@@ -105,7 +106,7 @@ const ProfileDrawer = ({ open, onClose, theme }) => {
 
   const memberSince = user?.createdAt
     ? new Date(user.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-    : 'May 2026'
+    : '—'
 
   return (
     <>
@@ -175,7 +176,7 @@ const ProfileDrawer = ({ open, onClose, theme }) => {
               {[
                 { icon:'📚', label:'My Shelf', action: () => { navigate('/shelf'); onClose() } },
                 { icon:'🎭', label:'Change Mood', action: () => { navigate('/mood'); onClose() } },
-                { icon:'🔍', label:'Find New Reads', action: () => { navigate('/describe'); onClose() } },
+                { icon:'🔍', label:'Find New Reads', action: () => { navigate('/books'); onClose() } },
               ].map(({ icon, label, action }) => (
                 <button key={label} onClick={action}
                   style={{ ...quickLink, background: theme.card, border: `1px solid ${theme.cardBorder}`, color: theme.text }}
@@ -328,7 +329,7 @@ export default function Navbar() {
 
   const navItems = [
     { icon: '🏠', label: 'Home',   path: '/mood'    },
-    { icon: '🔍', label: 'Reads',  path: '/describe' },
+    { icon: '🔍', label: 'Reads',  path: '/books' },
     { icon: '📚', label: 'Shelf',  path: '/shelf'   },
     { icon: '👤', label: 'Profile', action: () => setDrawerOpen(true) },
   ]

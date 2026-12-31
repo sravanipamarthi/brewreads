@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
+import { api } from '../lib/api'
 import { useMood } from '../context/MoodContext'
 import { THEMES } from '../styles/themes'
 import SpotifyPlayer from '../components/SpotifyPlayer'
@@ -183,9 +184,9 @@ export default function Reading() {
     if (!book?._id) return
     setSaving(true)
     try {
-      const token = localStorage.getItem('token')
-      await axios.patch(
-        `https://brewreads-api.onrender.com/api/books/progress/${book._id}`,
+      const token = sessionStorage.getItem('token')
+      await api.patch(
+        `/books/progress/${book._id}`,
         { progress: val },
         { headers: { Authorization: `Bearer ${token}` } }
       )

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import axios from 'axios'
+import { api } from '../lib/api'
 import { useMood } from '../context/MoodContext'
 import { THEMES, MOOD_ORDER } from '../styles/themes'
 import CoffeeButton from '../components/CoffeeButton'
@@ -34,9 +34,9 @@ const ShelfCard = ({ book, theme, onProgressUpdate, onRemove }) => {
     setProgress(val)
     setUpdating(true)
     try {
-      const token = localStorage.getItem('token')
-      await axios.patch(
-        `https://brewreads-api.onrender.com/api/books/progress/${book._id}`,
+      const token = sessionStorage.getItem('token')
+      await api.patch(
+        `/books/progress/${book._id}`,
         { progress: val },
         { headers: { Authorization: `Bearer ${token}` } }
       )
@@ -48,9 +48,9 @@ const ShelfCard = ({ book, theme, onProgressUpdate, onRemove }) => {
 
   const handleRemove = async () => {
     try {
-      const token = localStorage.getItem('token')
-      await axios.delete(
-        `https://brewreads-api.onrender.com/api/books/shelf/${book._id}`,
+      const token = sessionStorage.getItem('token')
+      await api.delete(
+        `/books/shelf/${book._id}`,
         { headers: { Authorization: `Bearer ${token}` } }
       )
       onRemove(book._id)
@@ -178,8 +178,8 @@ export default function Shelf() {
 
   const fetchShelf = async () => {
     try {
-      const token = localStorage.getItem('token')
-      const res = await axios.get('https://brewreads-api.onrender.com/api/books/shelf', {
+      const token = sessionStorage.getItem('token')
+      const res = await api.get('/books/shelf', {
         headers: { Authorization: `Bearer ${token}` },
       })
       setReadings(res.data.readings || [])

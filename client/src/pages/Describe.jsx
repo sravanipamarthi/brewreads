@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import axios from 'axios'
+import { api } from '../lib/api'
 import { useMood } from '../context/MoodContext'
 import { THEMES } from '../styles/themes'
 import SpotifyPlayer from '../components/SpotifyPlayer'
@@ -205,10 +205,10 @@ export default function Describe() {
     }
     setLoading(true); setError('')
     try {
-      const token = localStorage.getItem('token')
-      const res = await axios.post(
-        'https://brewreads-api.onrender.com/api/books/recommend',
-        { mood, description: text },
+      const token = sessionStorage.getItem('token')
+      const res = await api.post(
+        '/books/recommend',
+        { mood: mood || 'cozy', description: text },
         { headers: { Authorization: `Bearer ${token}` } }
       )
       // Store recommendations in sessionStorage for Books page

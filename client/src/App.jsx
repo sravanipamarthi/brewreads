@@ -48,6 +48,7 @@ function App() {
       <Route path="/books"      element={user ? <Books />           : <Navigate to="/login" />} />
       <Route path="/reading"    element={user ? <Reading />         : <Navigate to="/login" />} />
       <Route path="/shelf"      element={user ? <Shelf />           : <Navigate to="/login" />} />
+      <Route path="*" element={<Navigate to={user ? "/mood" : "/"} replace />} />
     </Routes>
     </>
   )
