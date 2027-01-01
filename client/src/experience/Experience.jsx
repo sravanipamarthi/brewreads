@@ -1,7 +1,9 @@
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Link,useNavigate,useParams} from 'react-router-dom'
-import {FiArrowRight,FiArrowLeft,FiBookOpen,FiBookmark,FiCoffee,FiHeadphones,FiSearch,FiX,FiPlus,FiCheck,FiFilm} from 'react-icons/fi'
+import {FiArrowRight,FiArrowLeft,FiBookOpen,FiBookmark,FiCoffee,FiHeadphones,FiSearch,FiX,FiPlus,FiCheck,FiFilm,FiChevronLeft,FiChevronRight,FiInfo} from 'react-icons/fi'
 import {api} from '../lib/api'
+import {paginate,pageForOffset,legacyOffset} from './pagination'
+import {SpotifyEmbed} from './SpotifyEmbed'
 import {useAuth} from '../context/AuthContext'
 import cafeImage from '../assets/bookshop.jpg'
 const message=e=>e.response?.data?.message||'Something went wrong. Please try again.'
@@ -41,27 +43,100 @@ export function Discover(){
  async function recommend(e){e.preventDefault();W(true);E('');N('');B([]);try{const {data}=await api.post('/books/recommend',{mood,description});B(data.books||[]);N(data.aiNote||'Here are your catalog matches.')}catch(e){E(message(e))}finally{W(false)}}
  return <section className="wrap"><Heading eyebrow="Discover" title="What are you in the mood for?">A small escape, a new world, or something to think about.</Heading><form onSubmit={recommend}><div className="mood-grid">{moods.map(([id,title,text])=><button key={id} type="button" className={'mood-tile '+(mood===id?'selected':'')} aria-pressed={mood===id} onClick={()=>M(id)}><strong>{title}</strong><span>{text}</span></button>)}</div><label className="description-field">Tell me more<textarea value={description} onChange={e=>D(e.target.value)} required minLength={10} maxLength={1000} placeholder="I want a slow-burn romance set somewhere far away…"/></label><button className="button" disabled={busy}>{busy?'Finding real books…':'Find my next read'} <FiArrowRight/></button></form><Notice>{error||note}</Notice><Results books={books} classicBooks={classicBooks}/><div className="explore-grid discover-media"><Link className="explore-card" to="/manhwa"><h3>Explore manhwa</h3><p>Find stories by genre and status.</p></Link><Link className="explore-card" to="/anime"><h3>Explore anime</h3><p>Find your next watch by genre and score.</p></Link></div></section>
 }
-function paginate(text){
- const paragraphs=text.replace(/\r/g,'').split(/\n\s*\n/).flatMap(p=>{const s=p.trim().replace(/\s+/g,' ');return s?s.match(/\S+(?:\s+\S+){0,149}/g)||[]:[]})
- const pages=[];let current=[],count=0
- for(const p of paragraphs){const n=p.split(/\s+/).length;if(count+n>165&&current.length){pages.push(current);current=[];count=0}current.push(p);count+=n}
- if(current.length)pages.push(current);return pages
+function Leaf({page,number,side,hidden=false}){
+ return <div className={'paper-leaf '+side} aria-hidden={hidden||undefined}>
+   <div className="paper-text">{page?.lines.map((line,i)=><div className="paper-line" key={i}><span style={line.scale<1?{display:'inline-block',transform:'scaleX('+line.scale+')',transformOrigin:'left center'}:undefined}>{line.text||'\u00a0'}</span></div>)}</div>
+   <span className="page-num">{page?number:''}</span>
+ </div>
 }
 export function Reader(){
- const {id}=useParams(),{user}=useAuth(),{books}=useClassics(),book=books.find(b=>b.id===id)
- const key='brewreads:page:'+ (user?.id||'guest')+':'+id
- const [edition,I]=useState(null),[error,E]=useState(''),[loading,W]=useState(true),[page,P]=useState(()=>Math.max(0,Number(getStored(key,0))||0)),[font,F]=useState(19),[tone,T]=useState('paper'),[turn,A]=useState(''),[shelfMessage,M]=useState(''),[mobile,U]=useState(()=>window.matchMedia('(max-width:720px)').matches),timer=useRef(null)
- useEffect(()=>{let active=true;I(null);E('');W(true);P(Math.max(0,Number(getStored(key,0))||0));api.get('/experience/classics/'+encodeURIComponent(id)).then(({data})=>{if(active)I({...data,pages:paginate(data.text)})}).catch(e=>{if(active)E(message(e))}).finally(()=>{if(active)W(false)});return()=>{active=false;clearTimeout(timer.current)}},[id,key])
- useEffect(()=>{const m=window.matchMedia('(max-width:720px)'),f=()=>U(m.matches);m.addEventListener('change',f);return()=>m.removeEventListener('change',f)},[])
- const count=edition?.pages?.length||0,step=mobile?1:2,pos=Math.min(page,Math.max(0,count-1))
- const progress=count?Math.round(Math.min(count,pos+step)/count*100):0
- useEffect(()=>{if(count)store(key,pos)},[key,pos,count])
- function move(direction){if(turn)return;const next=Math.max(0,Math.min(count-1,pos+direction*step));if(next===pos)return;A(direction>0?'forward':'backward');timer.current=setTimeout(()=>{P(next);A('')},window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:420)}
- async function save(){try{let {data}=await api.get('/books/shelf');let item=data.readings.find(b=>b.googleId==='pg:'+id);if(!item){const result=await saveBook(book);item=result.data.reading}await api.patch('/books/progress/'+item._id,{progress});M('Reading progress saved to your library.')}catch(e){M(message(e))}}
+ const {id}=useParams(),{user}=useAuth()
+ return <BookReader key={(user?.id||'guest')+':'+id} id={id} user={user}/>
+}
+function BookReader({id,user}){
+ const {books}=useClassics(),book=books.find(b=>b.id===id)
+ const key='brewreads:page:'+(user?.id||'guest')+':'+id,offsetKey=key+':word'
+ const [edition,I]=useState(null),[error,E]=useState(''),[loading,W]=useState(true),[offset,P]=useState(0),[font,F]=useState(()=>getStored('brewreads:reader-font',19)),[tone,T]=useState(()=>getStored('brewreads:reader-paper','paper')),[turn,A]=useState(null),[shelfMessage,M]=useState(''),[fit,Q]=useState(null)
+ const probe=useRef(null),timer=useRef(null),license=useRef(null),touch=useRef(null),turnLock=useRef(false)
+ useEffect(()=>{
+   let active=true
+   api.get('/experience/classics/'+encodeURIComponent(id)).then(({data})=>{
+     if(active){P(Math.max(0,Number(getStored(offsetKey,legacyOffset(data.text,Number(getStored(key,0))||0)))||0));I(data)}
+   }).catch(e=>{if(active)E(message(e))}).finally(()=>{if(active)W(false)})
+   return()=>{active=false;clearTimeout(timer.current)}
+ },[id,key,offsetKey])
+ useLayoutEffect(()=>{
+   if(!probe.current)return
+   const element=probe.current
+   const update=()=>{
+     const {width,height}=element.getBoundingClientRect()
+     const step=window.matchMedia('(max-width:720px)').matches?1:2
+     if(width>0&&height>0)Q(old=>old&&old.width===Math.floor(width)&&old.height===Math.floor(height)&&old.step===step?old:{width:Math.floor(width),height:Math.floor(height),step})
+   }
+   update()
+   const observer=new ResizeObserver(update);observer.observe(element)
+   window.addEventListener('resize',update)
+   return()=>{observer.disconnect();window.removeEventListener('resize',update)}
+ },[loading,edition])
+ const pages=useMemo(()=>{
+   if(!edition||!fit)return []
+   const ctx=document.createElement('canvas').getContext('2d')
+   ctx.font=font+'px Georgia, "Times New Roman", serif'
+   return paginate(edition.text,fit.width,fit.height,font*1.5,word=>ctx.measureText(word).width)
+ },[edition,fit,font])
+ const count=pages.length,step=fit?.step||2
+ const pos=Math.floor(pageForOffset(pages,offset)/step)*step
+ const total=pages[count-1]?.end||0
+ const progress=total?Math.round((pages[Math.min(count-1,pos+step-1)]?.end||0)/total*100):0
+ useEffect(()=>{if(count)store(offsetKey,offset)},[offsetKey,offset,count])
+ useEffect(()=>{store('brewreads:reader-font',font);store('brewreads:reader-paper',tone)},[font,tone])
+ useEffect(()=>{clearTimeout(timer.current);turnLock.current=false;A(null)},[fit,font])
+ function finish(next){P(pages[next].start);A(null);turnLock.current=false;clearTimeout(timer.current)}
+ function move(direction){
+   if(turnLock.current||!count)return
+   const next=pos+direction*step
+   if(next<0||next>=count)return
+   if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){finish(next);return}
+   turnLock.current=true;A({direction,next})
+   timer.current=setTimeout(()=>finish(next),800)
+ }
+ useEffect(()=>{
+   const handle=e=>{
+     if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest?.('input,select,textarea,button,a,[contenteditable],dialog'))return
+     if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();move(e.key==='ArrowRight'?1:-1)}
+   }
+   window.addEventListener('keydown',handle);return()=>window.removeEventListener('keydown',handle)
+ })
+ async function save(){try{let {data}=await api.get('/books/shelf');let item=data.readings.find(b=>b.googleId==='pg:'+id);if(!item){const result=await saveBook(book);item=result.data.reading}await api.patch('/books/progress/'+item._id,{progress});M('Progress saved.')}catch(e){M(message(e))}}
  if(loading)return <section className="wrap"><p>Opening your book…</p></section>
- if(error||!edition||!count)return <section className="wrap"><Heading title="Unable to open this edition"/><Notice>{error}</Notice><Link className="button" to="/read-free">Back to reading room</Link></section>
- return <section className={'reader-wrap '+tone}><div className="reader-toolbar"><Link to="/read-free"><FiArrowLeft/> Collection</Link><div><strong>{book?.title||'Reading room'}</strong><small>{book&&author(book)}</small></div><div className="reader-controls"><label>Text <select value={font} onChange={e=>F(+e.target.value)}><option value="17">Small</option><option value="19">Medium</option><option value="22">Large</option></select></label><label>Paper <select value={tone} onChange={e=>T(e.target.value)}><option value="paper">Cream</option><option value="white">White</option><option value="night">Night</option></select></label></div></div>
- <div className="open-book" style={{'--reading-size':font+'px'}}>{Array.from({length:step},(_,i)=><div className={'paper-leaf '+(i===0?'left':'right')} key={i}><div className="paper-text">{edition.pages[pos+i]?.map((p,n)=><p key={n}>{p}</p>)}</div><span className="page-num">{pos+i<count?pos+i+1:''}</span></div>)}{turn&&<div className={'turning-sheet '+turn} aria-hidden="true"/>}</div><div className="reader-bottom"><button className="button secondary" onClick={()=>move(-1)} disabled={!pos||!!turn}><FiArrowLeft/> Previous</button><div><span>Page {pos+1}{step===2&&pos+1<count?'–'+(pos+2):''} of {count}</span><progress value={progress} max="100"/><small>{progress}% read · page saved on this device</small></div><button className="button" onClick={()=>move(1)} disabled={pos+step>=count||!!turn}>Next <FiArrowRight/></button></div><div className="reader-actions">{user&&book?<button className="button secondary" onClick={save}><FiBookmark/> Save progress to library</button>:<Link to="/login">Sign in to save to your library</Link>}<Notice>{shelfMessage}</Notice></div><p className="fineprint">Project Gutenberg edition · Public domain in the USA; verify local copyright laws elsewhere. <a className="read-link" href={'https://www.gutenberg.org/ebooks/'+id} target="_blank" rel="noreferrer">Source edition</a> · <a className="read-link" href="https://www.gutenberg.org/policy/license" target="_blank" rel="noreferrer">Full license</a></p><details className="license"><summary>Original edition notices and license text</summary><pre>{edition.notice+'\n\n'+edition.license}</pre></details></section>
+ if(error||!edition)return <section className="wrap"><Heading title="Unable to open this edition"/><Notice>{error}</Notice><Link className="button" to="/read-free">Back to reading room</Link></section>
+ const forward=turn?.direction===1
+ const left=turn&&step===2&&!forward?turn.next:turn&&step===1?turn.next:pos
+ const right=turn&&forward?turn.next+1:pos+1
+ const front=forward?pos+step-1:pos,back=forward?turn?.next:turn?.next+step-1
+ return <section className={'reader-wrap immersive-reader '+tone} style={{'--reading-size':font+'px'}}>
+ <div className="reader-toolbar"><Link to="/read-free"><FiArrowLeft/> Collection</Link><div className="reader-title"><strong>{book?.title||'Reading room'}</strong><small>{book&&author(book)}</small></div><div className="reader-controls"><label>Text <select aria-label="Text size" value={font} onChange={e=>F(+e.target.value)}><option value="17">Small</option><option value="19">Medium</option><option value="22">Large</option></select></label><label>Paper <select aria-label="Paper color" value={tone} onChange={e=>T(e.target.value)}><option value="paper">Cream</option><option value="white">White</option><option value="night">Night</option></select></label></div></div>
+ <div className="reader-stage">
+   <button className="page-arrow" aria-label="Previous page" title="Previous page (←)" onClick={()=>move(-1)} disabled={!pos||!!turn}><FiChevronLeft/></button>
+   <div className="open-book" aria-label="Open book" onTouchStart={e=>{touch.current=[e.touches[0].clientX,e.touches[0].clientY]}} onTouchEnd={e=>{if(!touch.current)return;const dx=e.changedTouches[0].clientX-touch.current[0],dy=e.changedTouches[0].clientY-touch.current[1];touch.current=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5&&!window.getSelection()?.toString())move(dx<0?1:-1)}}>
+     <div className="paper-probe" ref={probe} aria-hidden="true"/>
+     <Leaf page={pages[left]} number={left+1} side="left"/>
+     {step===2&&<Leaf page={pages[right]} number={right+1} side="right"/>}
+     {turn&&<div className={'turning-sheet '+(forward?'forward':'backward')} aria-hidden="true" onAnimationEnd={e=>{if(e.target===e.currentTarget&&turnLock.current)finish(turn.next)}}>
+       <div className="sheet-face sheet-front"><Leaf page={pages[front]} number={front+1} side={forward?'right':'left'} hidden/></div>
+       <div className="sheet-face sheet-back"><Leaf page={pages[back]} number={back+1} side={forward?'left':'right'} hidden/></div>
+     </div>}
+   </div>
+   <button className="page-arrow" aria-label="Next page" title="Next page (→)" onClick={()=>move(1)} disabled={!count||pos+step>=count||!!turn}><FiChevronRight/></button>
+ </div>
+ <div className="reader-status">
+   <button className="reader-icon" title="Edition and license" aria-label="Edition and license" onClick={()=>license.current?.showModal()}><FiInfo/></button>
+   <div className="reader-progress" role="status"><span>{count?'Page '+(pos+1)+(step===2&&pos+1<count?'–'+(pos+2):'')+' of '+count:'Fitting pages…'}</span><progress value={progress} max="100" aria-label="Reading progress"/><small>{progress}% read · place saved on this device</small></div>
+   {user&&book?<button className="reader-icon" title="Save progress to library" aria-label="Save progress to library" onClick={save}><FiBookmark/></button>:<Link className="reader-icon" title="Sign in to save" aria-label="Sign in to save" to="/login"><FiBookmark/></Link>}
+ </div>
+ {shelfMessage&&<button className="reader-toast" role="status" onClick={()=>M('')}>{shelfMessage} <FiX/></button>}
+ <dialog className="reader-license" ref={license}><button className="text-button" onClick={()=>license.current?.close()}>Close <FiX/></button><h2>About this edition</h2><p>Project Gutenberg edition · Public domain in the USA; verify local copyright laws elsewhere.</p><a className="read-link" href={'https://www.gutenberg.org/ebooks/'+id} target="_blank" rel="noreferrer">Source edition</a> · <a className="read-link" href="https://www.gutenberg.org/policy/license" target="_blank" rel="noreferrer">Full license</a><details className="license"><summary>Original edition notices and license text</summary><pre>{edition.notice+'\n\n'+edition.license}</pre></details></dialog>
+ </section>
 }
 const genres=[['','All genres'],['1','Action'],['2','Adventure'],['4','Comedy'],['8','Drama'],['10','Fantasy'],['14','Horror'],['22','Romance'],['24','Sci-fi'],['36','Slice of life']]
 export function Media({kind}){
@@ -82,7 +157,14 @@ function playlistId(value){try{const u=new URL(value);const m=u.pathname.match(/
 export function ListeningRoom(){
  const {user}=useAuth(),key='brewreads:listening:'+(user?.id||'guest')
  const [open,O]=useState(false),[custom,C]=useState(()=>getStored(key,[])),[active,A]=useState(null),[url,U]=useState(''),[name,N]=useState(''),[notice,M]=useState('')
- const select=item=>{A(item);M('')}
+ const select=item=>{A(item);M('');O(true)}
  function add(e){e.preventDefault();const id=playlistId(url);if(!id){M('Paste a public Spotify playlist URL.');return}const item=[name.trim()||'My playlist',id],items=[...custom.filter(x=>x[1]!==id),item].slice(-12);C(items);store(key,items);select(item);U('');N('')}
- return <aside className={'listening '+(open?'expanded':'collapsed')} aria-label="Listening room"><button className="listening-toggle" onClick={()=>O(v=>!v)} aria-expanded={open}><FiHeadphones/><span>{active?active[0]:'Listening room'}</span><span>{open?'−':'+'}</span></button>{open&&<div className="listen-content"><p className="muted">Choose an atmosphere or bring a playlist of your own.</p><div className="playlist-grid">{[...playlists,...custom].map(item=><button key={item[0]+item[1]} aria-pressed={active?.[1]===item[1]} className={active?.[1]===item[1]?'selected':''} onClick={()=>select(item)}>{item[0]}</button>)}</div><form onSubmit={add}><label>Playlist name<input value={name} maxLength={60} onChange={e=>N(e.target.value)} placeholder="My reading mix"/></label><label>Spotify playlist link<input type="url" required value={url} onChange={e=>U(e.target.value)} placeholder="https://open.spotify.com/playlist/…"/></label><button className="button small"><FiPlus/> Add playlist</button></form>{custom.length>0&&<div className="custom-playlists">{custom.map(item=><button key={item[1]} onClick={()=>{const next=custom.filter(x=>x[1]!==item[1]);C(next);store(key,next);if(active?.[1]===item[1])A(null)}}>Remove {item[0]}</button>)}</div>}<Notice>{notice}</Notice></div>}{active&&<div className="spotify-frame"><iframe key={active[1]} title={'Spotify: '+active[0]} src={'https://open.spotify.com/embed/playlist/'+active[1]+'?theme=0'} allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" width="100%" height={152} loading="lazy"/><button className="text-button" onClick={()=>A(null)}><FiX/> Stop / close player</button><small>Playback depends on Spotify, account and region.</small></div>}</aside>
+ return <aside className={'listening '+(open?'expanded':'collapsed')} aria-label="Listening room">
+ <button className="listening-toggle" onClick={()=>O(v=>!v)} aria-expanded={open}><FiHeadphones/><span>{active?(open?active[0]:'Music · '+active[0].split(' · ')[0]):'Listening room'}</span><span>{open?'−':'+'}</span></button>
+ {active&&<div className="spotify-frame" inert={!open} aria-hidden={!open}>
+   <SpotifyEmbed key={active[1]} id={active[1]} name={active[0]} onStart={()=>O(false)}/>
+   <div className="player-actions"><button className="text-button" onClick={()=>O(false)}>Minimize &amp; keep listening</button><button className="text-button" onClick={()=>A(null)}><FiX/> Stop</button></div><small>Playback depends on Spotify, account and region.</small>
+ </div>}
+ {open&&<div className="listen-content"><p className="muted">Choose an atmosphere or bring a playlist of your own.</p><div className="playlist-grid">{[...playlists,...custom].map(item=><button key={item[0]+item[1]} aria-pressed={active?.[1]===item[1]} className={active?.[1]===item[1]?'selected':''} onClick={()=>select(item)}>{item[0]}</button>)}</div><form onSubmit={add}><label>Playlist name<input value={name} maxLength={60} onChange={e=>N(e.target.value)} placeholder="My reading mix"/></label><label>Spotify playlist link<input type="url" required value={url} onChange={e=>U(e.target.value)} placeholder="https://open.spotify.com/playlist/…"/></label><button className="button small"><FiPlus/> Add playlist</button></form>{custom.length>0&&<div className="custom-playlists">{custom.map(item=><button key={item[1]} onClick={()=>{const next=custom.filter(x=>x[1]!==item[1]);C(next);store(key,next);if(active?.[1]===item[1])A(null)}}>Remove {item[0]}</button>)}</div>}<Notice>{notice}</Notice></div>}
+ </aside>
 }

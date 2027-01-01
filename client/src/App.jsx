@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate, NavLink, Link, useNavigate } from 'react-router-dom'
+import { Routes, Route, Navigate, NavLink, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import { Home, Catalog, ReadFree, Reader, Discover, Media, Library, Account, Auth, ListeningRoom } from './experience/Experience'
 import './experience/cafe.css'
@@ -6,14 +6,14 @@ import { FiCoffee, FiHeadphones } from 'react-icons/fi'
 
 export default function App(){
  const {user,loading,logoutUser}=useAuth()
- const navigate=useNavigate()
+ const navigate=useNavigate(),readerMode=/^\/read\/[^/]+\/?$/.test(useLocation().pathname)
  if(loading)return <div className="loading-screen"><FiCoffee/> Opening the café…</div>
  const guard=element=>user?element:<Navigate to="/login" replace/>
- return <div className="cafe-app">
-  <header className="cafe-nav"><Link className="wordmark" to="/"><FiCoffee/> brew<span>reads.</span></Link>
+ return <div className={'cafe-app'+(readerMode?' reader-mode':'')}>
+  {!readerMode&&<header className="cafe-nav"><Link className="wordmark" to="/"><FiCoffee/> brew<span>reads.</span></Link>
    <nav aria-label="Main navigation">{[['/','Home'],['/discover','Discover'],['/books','Books'],['/read-free','Read free'],['/manhwa','Manhwa'],['/anime','Anime'],['/shelf','My library']].map(([to,label])=><NavLink key={to} to={to} end={to==='/'}>{label}</NavLink>)}</nav>
    <div className="nav-account">{user?<><Link to="/profile">{user.name?.split(' ')[0]||'Profile'}</Link><button className="text-button" onClick={()=>{logoutUser();navigate('/')}}>Sign out</button></>:<Link className="button small" to="/login">Sign in</Link>}</div>
-  </header>
+  </header>}
   <main><Routes>
     <Route path="/" element={<Home/>}/><Route path="/login" element={user?<Navigate to="/" replace/>:<Auth/>}/><Route path="/signup" element={user?<Navigate to="/" replace/>:<Auth signup/>}/>
     <Route path="/discover" element={guard(<Discover/>)} /><Route path="/books" element={guard(<Catalog/>)} />
@@ -24,7 +24,7 @@ export default function App(){
     {['/mood','/mood-entry','/describe'].map(path=><Route key={path} path={path} element={<Navigate to="/discover" replace/>}/>)}
     <Route path="*" element={<Navigate to="/" replace/>}/>
   </Routes></main>
-  <footer className="cafe-footer"><span className="wordmark">brew<span>reads.</span></span><span>A little time for yourself.</span><Link to="/read-free">Free reading</Link><FiHeadphones aria-hidden="true"/></footer>
+  {!readerMode&&<footer className="cafe-footer"><span className="wordmark">brew<span>reads.</span></span><span>A little time for yourself.</span><Link to="/read-free">Free reading</Link><FiHeadphones aria-hidden="true"/></footer>}
   <ListeningRoom key={user?.id||'guest'}/>
  </div>
 }
