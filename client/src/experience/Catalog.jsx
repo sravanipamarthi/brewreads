@@ -1,11 +1,14 @@
 import {useEffect,useRef,useState} from 'react'
 import {Link,useSearchParams} from 'react-router-dom'
 import {FiArrowRight,FiBookmark,FiSearch,FiCheck} from 'react-icons/fi'
+import {useAuth} from '../context/AuthContext'
+import {Atmosphere,MoodChoices,useMood} from './Mood'
+import {matchingClassics,moodProfile} from './moodProfiles'
 import {api} from '../lib/api'
 import {getCatalog} from '../lib/catalogCache'
-import {message,https,author,moods,Notice,Heading,Cover,useClassics,ClassicCard,saveBook,matchClassic,SkeletonGrid} from './shared'
+import {message,https,author,Notice,Heading,Cover,useClassics,ClassicCard,saveBook,matchClassic,SkeletonGrid} from './shared'
 function BookCard({book,index,save,classic}){const [busy,setBusy]=useState(false),[saved,setSaved]=useState(false),[error,setError]=useState('');return <article className="catalog-card"><Cover book={book} index={index}/><div><p className="card-meta">{[book.source,book.year].filter(Boolean).join(' · ')}</p><h3>{book.title}</h3><p className="muted">{author(book)}</p>{book.moodReason&&<p className="reason">{book.moodReason}</p>}{book.description&&<details><summary>About this book</summary><p>{book.description}</p></details>}<div className="button-row">{classic?<Link className="button small" to={'/read/'+classic.id}>Read free</Link>:https(book.previewLink||book.infoLink)&&<a className="button secondary small" href={https(book.previewLink||book.infoLink)} target="_blank" rel="noreferrer">{book.previewLink?'Preview':'Book details'} ↗</a>}<button disabled={busy||saved} className="button secondary small" onClick={async()=>{setBusy(true);setError('');try{await save(book);setSaved(true)}catch(e){setError(message(e))}finally{setBusy(false)}}}>{saved?<FiCheck/>:<FiBookmark/>}{saved?'Saved':'Save'}</button></div><Notice>{error}</Notice></div></article>}
-function Results({books,classicBooks=[]}){return <div className="catalog-grid">{books.map((b,i)=><BookCard key={(b.googleId||b.infoLink||b.title)+i} book={b} index={i} save={saveBook} classic={matchClassic(b,classicBooks)}/>)}</div>}
+function Results({books,classicBooks=[],mood}){return <div className="catalog-grid">{books.map((b,i)=><BookCard key={(b.googleId||b.infoLink||b.title)+i} book={b} index={i} save={book=>saveBook(book,mood)} classic={matchClassic(b,classicBooks)}/>)}</div>}
 export function Catalog(){
  const {books:classicBooks}=useClassics(),[params]=useSearchParams(),preset=params.get('genre')?.slice(0,120)||''
  const [query,Q]=useState(preset),[field,F]=useState(preset?'genre':'all'),[year,Y]=useState(''),[language,L]=useState(''),[sort,S]=useState('relevance'),[books,B]=useState([]),[status,U]=useState(''),[busy,W]=useState(false),[page,P]=useState(1),[last,A]=useState(null)
@@ -22,7 +25,31 @@ export function Catalog(){
  {busy?<SkeletonGrid kind="catalog" label="Looking through the shelves…"/>:<><Notice>{status}</Notice>{last?<><Results books={list} classicBooks={classicBooks}/><div className="pagination"><button disabled={page<=1} onClick={()=>search(page-1,last)}>Previous</button><span>Page {page}</span><button disabled={!books.length||page>=50} onClick={()=>search(page+1,last)}>Next</button></div></>:<div className="title-grid">{classicBooks.map((book,i)=><ClassicCard key={book.id} book={book} index={i}/>)}</div>}</>}</section>
 }
 export function Discover(){
- const {books:classicBooks}=useClassics(),[mood,M]=useState('cozy'),[description,D]=useState(''),[books,B]=useState([]),[note,N]=useState(''),[error,E]=useState(''),[busy,W]=useState(false)
- async function recommend(e){e.preventDefault();W(true);E('');N('');B([]);try{const {data}=await api.post('/books/recommend',{mood,description});B(data.books||[]);N(data.aiNote||'Here are your catalog matches.')}catch(e){E(message(e))}finally{W(false)}}
- return <section className="wrap"><Heading eyebrow="Discover" title="What are you in the mood for?">A small escape, a new world, or something to think about.</Heading><form onSubmit={recommend}><div className="mood-grid">{moods.map(([id,title,text])=><button key={id} type="button" className={'mood-tile '+(mood===id?'selected':'')} aria-pressed={mood===id} onClick={()=>M(id)}><strong>{title}</strong><span>{text}</span></button>)}</div><label className="description-field">Tell me more<textarea value={description} onChange={e=>D(e.target.value)} required minLength={10} maxLength={1000} placeholder="I want a slow-burn romance set somewhere far away…"/></label><button className="button" disabled={busy}>{busy?'Finding real books…':'Find my next read'} <FiArrowRight/></button></form><Notice>{error||note}</Notice>{busy?<SkeletonGrid kind="catalog" label="Finding your next read…"/>:<Results books={books} classicBooks={classicBooks}/>}<div className="explore-grid discover-media"><Link className="explore-card" to="/manhwa"><h3>Explore manhwa</h3><p>Find stories by genre and status.</p></Link><Link className="explore-card" to="/anime"><h3>Explore anime</h3><p>Find your next watch by genre and score.</p></Link></div></section>
+ const {user}=useAuth(),{selection,choose}=useMood(),{books:classicBooks,loading:classicsLoading}=useClassics()
+ const [description,D]=useState(''),[books,B]=useState([]),[note,N]=useState(''),[error,E]=useState(''),[busy,W]=useState(false),[finished,F]=useState(false),[resultMood,R]=useState(null)
+ const pending=useRef(null)
+ useEffect(()=>()=>pending.current?.abort(),[])
+ useEffect(()=>{if(!user){pending.current?.abort();W(false);B([]);N('');E('');F(false);D('')}},[user?.id])
+ function reset(){pending.current?.abort();pending.current=null;W(false);B([]);N('');E('');F(false);R(null)}
+ async function recommend(e){
+  e.preventDefault();if(!user||(!selection&&description.trim().length<3))return
+  reset();const controller=new AbortController();pending.current=controller;W(true)
+  try{
+   const {data}=await api.post('/books/recommend',{mood:selection||'auto',description:description.trim()},{signal:controller.signal})
+   if(controller.signal.aborted)return
+   const resolved=moodProfile(data.mood)?data.mood:null
+   if(!selection&&resolved)choose(resolved)
+   R(resolved);B(data.books||[]);N(data.aiNote||'Here are your catalog matches.');F(true)
+  }catch(e){if(!controller.signal.aborted)E(message(e))}
+  finally{if(!controller.signal.aborted)W(false)}
+ }
+ const picks=matchingClassics(classicBooks,selection)
+ return <section className="wrap discover-room"><Heading eyebrow="Discover your next read" title="What would feel right today?">Choose a reading atmosphere or tell us in your own words what kind of story you need.</Heading>
+ <form onSubmit={recommend}><MoodChoices onChange={reset}/><Atmosphere id={selection} onClear={reset}/>
+ <label className="description-field">{selection?'Anything else you’d like? (optional)':'Tell us what you’d like to read'}<textarea value={description} onChange={e=>{reset();D(e.target.value)}} maxLength={1000} placeholder="A comforting story, a slow-burn romance, a mystery without violence…"/></label>
+ <p className="fineprint mood-privacy">Your description stays out of your profile and is sent to the recommendation service only when you request suggestions.</p>
+ {user?<button className="button" disabled={busy||(!selection&&description.trim().length<3)}>{busy?'Finding real books…':'Find my next read'} <FiArrowRight/></button>:<div className="button-row"><Link to="/login?next=discover" className="button">Sign in for personalized matches <FiArrowRight/></Link><Link className="read-link" to="/read-free">Read free without an account <FiArrowRight/></Link></div>}</form>
+ {busy?<div className="mood-results"><h2>Finding your next read…</h2><SkeletonGrid kind="catalog" label="Checking real books…"/></div>:<><Notice>{error}</Notice>{finished&&<div className="mood-results" role="region" aria-label="Recommendation results"><h2>{resultMood?moodProfile(resultMood).title:'Your book matches'}</h2><Notice>{note}</Notice>{books.length?<Results books={books} classicBooks={classicBooks} mood={resultMood||'cozy'}/>:<p>No verified matches this time. <Link className="read-link" to="/books">Try advanced book search <FiArrowRight/></Link></p>}</div>}</>}
+ {selection&&<section className="mood-results"><div className="section-row"><div><h2>Read right here</h2><p className="muted">{picks.length?'A few complete classics selected for this atmosphere, independent of any written preferences.':'Explore the full free collection; we don’t have a close mood match in our small collection yet.'}</p></div><Link className="read-link" to="/read-free">All free books <FiArrowRight/></Link></div>{classicsLoading?<SkeletonGrid count={2}/>:picks.length>0&&<div className="title-grid mood-classics">{picks.map((book,i)=><ClassicCard key={book.id} book={book} index={i}/>)}</div>}</section>}
+ <div className="explore-grid discover-media"><Link className="explore-card" to="/manhwa"><h3>Explore manhwa</h3><p>Find stories by genre and status.</p></Link><Link className="explore-card" to="/anime"><h3>Explore anime</h3><p>Find your next watch by genre and score.</p></Link></div></section>
 }

@@ -182,3 +182,37 @@
 .book-journal .section-row{margin:0}
 @media(max-width:850px){.nook-summary{grid-template-columns:1fr 1fr}.nook-genres{grid-column:1/-1}}
 @media(max-width:600px){.nook-summary,.nook-resume,.library-filters{grid-template-columns:1fr}.nook-genres{grid-column:auto}.nook-book{grid-template-columns:66px minmax(0,1fr);gap:12px}.nook-book .cover{height:100px}.nook-summary .panel{padding:18px}.library-entry{grid-template-columns:75px minmax(0,1fr);gap:12px;padding:13px}.library-progress{flex-wrap:wrap}}
+
+/* Phase 5: reading mood first; keep the paper, palette and layout familiar. */
+.cafe-app{--room:#f5efe5;--room-reader:#d8c6ae;--room-accent:#674637;--room-soft:#eee2d2;background:var(--room);transition:background-color .32s ease}
+.cafe-app[data-atmosphere="cozy"]{--room:#f5efe5;--room-reader:#d8c6ae;--room-accent:#674637;--room-soft:#eee2d2}
+.cafe-app[data-atmosphere="romantic"]{--room:#f6eeeb;--room-reader:#d7bfb7;--room-accent:#80534e;--room-soft:#eeddd8}
+.cafe-app[data-atmosphere="adventurous"]{--room:#f0eee4;--room-reader:#c9c9b3;--room-accent:#52634b;--room-soft:#dfe3d2}
+.cafe-app[data-atmosphere="curious"]{--room:#f2efe9;--room-reader:#c8c4b5;--room-accent:#5d6257;--room-soft:#e3e3d9}
+.cafe-app[data-atmosphere="calm"],.cafe-app[data-atmosphere="stressed"]{--room:#eef0ec;--room-reader:#c2ccc3;--room-accent:#4f655b;--room-soft:#dde5dc}
+.cafe-app[data-atmosphere="focused"]{--room:#f1efeb;--room-reader:#c5c5bd;--room-accent:#535e61;--room-soft:#e1e4e0}
+.cafe-app[data-atmosphere="melancholy"]{--room:#f0edf1;--room-reader:#c6bfc9;--room-accent:#66596b;--room-soft:#e5dfe8}
+.cafe-app[data-atmosphere="happy"]{--room:#f7f0e1;--room-reader:#dbcba4;--room-accent:#795a34;--room-soft:#efe2c7}
+.cafe-app .hero-copy h1 em{color:var(--room-accent)}
+.hero-copy h1{font-size:clamp(2.8rem,4.5vw,4.8rem);letter-spacing:-.065em}
+.hero-copy>p:not(.eyebrow){margin:15px 0 20px}
+.mood-choices .mood-tile{position:relative;padding:17px 28px 17px 16px;min-height:82px;transition:background-color .15s,border-color .15s}
+.mood-choices .mood-tile:hover{border-color:var(--room-accent)}
+.mood-choices .mood-tile.selected{border-color:var(--room-accent);background:var(--room-soft);box-shadow:inset 0 0 0 1px var(--room-accent)}
+.mood-check{position:absolute;right:9px;top:12px;color:var(--room-accent)}
+.mood-choices.compact{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mood-choices.compact .mood-tile{min-height:52px;padding:10px 22px 10px 11px}
+.mood-choices.compact .mood-tile strong{font:600 .86rem/1.3 Arial,sans-serif}
+.mood-choices.compact .mood-check{top:50%;transform:translateY(-50%);right:6px}
+.mood-atmosphere{margin:18px 0;display:flex;gap:20px;justify-content:space-between;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:18px 20px;background:var(--room-soft)}
+.mood-atmosphere strong{font:1.3rem Georgia,serif;margin-left:8px;color:var(--room-accent)}
+.mood-atmosphere p{font-size:.85rem;color:var(--ink);margin-bottom:0}
+.mood-atmosphere .button-row{margin:0}
+.mood-privacy{margin:0 0 14px}
+.mood-results{margin-top:32px}
+.mood-results h2{margin-bottom:12px}
+.mood-classics{grid-template-columns:repeat(2,minmax(0,240px))}
+.mood-listening-pick{display:grid;gap:7px;background:var(--room-soft);padding:10px;border-radius:7px;margin:8px 0}
+.reader-mode:not(:has(.immersive-reader.night)){background:var(--room-reader)}
+.immersive-reader:not(.night){background:var(--room-reader)}
+@media(max-width:720px){.hero-copy h1{font-size:clamp(2.7rem,9vw,3.8rem)}.mood-choices.compact{grid-template-columns:repeat(2,minmax(0,1fr))}.mood-choices .mood-tile{padding:12px 24px 12px 12px;min-height:72px}.mood-choices .mood-tile strong{font-size:1.05rem}.mood-choices.compact .mood-tile{min-height:42px}.mood-atmosphere{padding:14px;gap:10px}}
