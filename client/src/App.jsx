@@ -1,6 +1,17 @@
+import {lazy,Suspense} from 'react'
 import { Routes, Route, Navigate, NavLink, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
-import { Home, Catalog, ReadFree, Reader, Discover, Media, Library, Account, Auth, ListeningRoom } from './experience/Experience'
+import {Home,ReadFree} from './experience/Home'
+import {ListeningRoom} from './experience/ListeningRoom'
+import {SkeletonGrid} from './experience/shared'
+const Catalog=lazy(()=>import('./experience/Catalog').then(m=>({default:m.Catalog})))
+const Discover=lazy(()=>import('./experience/Catalog').then(m=>({default:m.Discover})))
+const Reader=lazy(()=>import('./experience/Reader').then(m=>({default:m.Reader})))
+const Media=lazy(()=>import('./experience/Media').then(m=>({default:m.Media})))
+const Library=lazy(()=>import('./experience/Media').then(m=>({default:m.Library})))
+const Account=lazy(()=>import('./experience/Auth').then(m=>({default:m.Account})))
+const Auth=lazy(()=>import('./experience/Auth').then(m=>({default:m.Auth})))
+const Cafe=lazy(()=>import('./experience/CoffeeCorner'))
 import './experience/cafe.css'
 import { FiCoffee, FiHeadphones } from 'react-icons/fi'
 
@@ -11,19 +22,19 @@ export default function App(){
  const guard=element=>user?element:<Navigate to="/login" replace/>
  return <div className={'cafe-app'+(readerMode?' reader-mode':'')}>
   {!readerMode&&<header className="cafe-nav"><Link className="wordmark" to="/"><FiCoffee/> brew<span>reads.</span></Link>
-   <nav aria-label="Main navigation">{[['/','Home'],['/discover','Discover'],['/books','Books'],['/read-free','Read free'],['/manhwa','Manhwa'],['/anime','Anime'],['/shelf','My library']].map(([to,label])=><NavLink key={to} to={to} end={to==='/'}>{label}</NavLink>)}</nav>
+   <nav aria-label="Main navigation">{[['/','Home'],['/discover','Discover'],['/books','Books'],['/read-free','Read free'],['/manhwa','Manhwa'],['/anime','Anime'],['/cafe','Coffee corner'],['/shelf','My library']].map(([to,label])=><NavLink key={to} to={to} end={to==='/'}>{label}</NavLink>)}</nav>
    <div className="nav-account">{user?<><Link to="/profile">{user.name?.split(' ')[0]||'Profile'}</Link><button className="text-button" onClick={()=>{logoutUser();navigate('/')}}>Sign out</button></>:<Link className="button small" to="/login">Sign in</Link>}</div>
   </header>}
-  <main><Routes>
+  <main><Suspense fallback={<section className="wrap"><SkeletonGrid label="Opening room…" /></section>}><Routes>
     <Route path="/" element={<Home/>}/><Route path="/login" element={user?<Navigate to="/" replace/>:<Auth/>}/><Route path="/signup" element={user?<Navigate to="/" replace/>:<Auth signup/>}/>
     <Route path="/discover" element={guard(<Discover/>)} /><Route path="/books" element={guard(<Catalog/>)} />
-    <Route path="/read-free" element={<ReadFree/>}/><Route path="/read/:id" element={<Reader/>}/>
+    <Route path="/cafe" element={<Cafe/>}/><Route path="/read-free" element={<ReadFree/>}/><Route path="/read/:id" element={<Reader/>}/>
     <Route path="/reading" element={<Navigate to="/read-free" replace/>}/>
     <Route path="/manhwa" element={guard(<Media key="manhwa" kind="manhwa"/>)} /><Route path="/anime" element={guard(<Media key="anime" kind="anime"/>)} />
     <Route path="/shelf" element={guard(<Library/>)} /><Route path="/profile" element={guard(<Account/>)} />
     {['/mood','/mood-entry','/describe'].map(path=><Route key={path} path={path} element={<Navigate to="/discover" replace/>}/>)}
     <Route path="*" element={<Navigate to="/" replace/>}/>
-  </Routes></main>
+  </Routes></Suspense></main>
   {!readerMode&&<footer className="cafe-footer"><span className="wordmark">brew<span>reads.</span></span><span>A little time for yourself.</span><Link to="/read-free">Free reading</Link><FiHeadphones aria-hidden="true"/></footer>}
   <ListeningRoom key={user?.id||'guest'}/>
  </div>

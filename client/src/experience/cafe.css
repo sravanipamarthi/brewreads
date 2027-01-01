@@ -77,3 +77,54 @@
 }
 .paper-line{overflow:visible}
 .reader-mode:has(.immersive-reader.night){background:#302a26}
+
+/* Phase 3: small, non-blocking transitions and stable loading geometry. */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cafe-app main>.wrap,.cafe-app main>.auth-layout,.cafe-app main>.hero{animation:room-arrive .24s ease-out both}
+@keyframes room-arrive{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.skeleton-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;min-height:120px;margin:16px 0}
+.skeleton-grid.catalog{grid-template-columns:repeat(2,minmax(0,1fr))}
+.skeleton-grid.media{grid-template-columns:repeat(5,minmax(0,1fr))}
+.skeleton-card{min-width:0}
+.skeleton-cover,.skeleton-lines span{background:#e7dbca;border-radius:7px;animation:skeleton-breathe 1.5s ease-in-out infinite alternate}
+.skeleton-cover{aspect-ratio:2/3;max-height:330px}
+.skeleton-lines{display:grid;gap:8px;padding:12px 0}
+.skeleton-lines span{height:12px;display:block;width:85%}
+.skeleton-lines span+span{width:55%}
+.skeleton-grid.catalog .skeleton-card{display:grid;grid-template-columns:105px 1fr;gap:15px;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:18px}
+@keyframes skeleton-breathe{from{opacity:.58}to{opacity:1}}
+.reader-loading{position:absolute;inset:0;z-index:4;display:grid;place-items:center;color:var(--page-ink);font:italic 1rem Georgia,serif;pointer-events:none}
+.coffee-teaser{display:flex;justify-content:space-between;align-items:center;gap:24px;background:#eaddcc;border:1px solid #d8c5af;padding:30px;border-radius:12px}
+.coffee-teaser:hover{text-decoration:none;background:#e6d6c2}
+.coffee-teaser p{color:var(--muted)}
+.coffee-intro{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;margin-bottom:40px}
+.coffee-intro h1{font-size:clamp(3rem,6vw,5.5rem)}
+.coffee-intro .muted{font-size:1.05rem;max-width:480px;margin:20px 0}
+.coffee-art{min-height:310px;display:grid;place-items:end start;background-size:cover;background-position:center;border-radius:8px 8px 70px 8px;padding:24px;color:#fffaf1}
+.coffee-art-label{display:flex;align-items:center;gap:12px;font:italic 1.35rem Georgia,serif;text-shadow:0 2px 7px #000}
+.coffee-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,320px);gap:24px;align-items:start}
+.cafe-finder{gap:14px}
+.cafe-finder>.button{justify-self:start}
+.cafe-search{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.cafe-search label:first-child{flex:1 1 180px}
+.cafe-search label:nth-child(2){flex:0 1 100px}
+.cafe-finder .fineprint,.coffee-delivery .fineprint{margin:0}
+.coffee-delivery{background:#e9ddcb}
+.coffee-delivery>svg{font-size:30px;color:var(--coffee)}
+.coffee-delivery .button-row{margin:0}
+.coffee-delivery .button{width:100%}
+.coffee-delivery-bottom{padding-top:15px;border-top:1px solid #d0bda5}
+.cafe-results{margin-top:26px}
+.nearby-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.nearby-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;padding:17px;background:var(--paper);border:1px solid var(--line);border-radius:10px}
+.nearby-card-top{display:flex;align-items:center;gap:12px;min-width:0}
+.nearby-card h3{overflow-wrap:anywhere;font-size:1.28rem}
+.nearby-card .card-meta{margin:4px 0}
+.cafe-symbol{display:grid;place-items:center;background:#eadcc8;color:var(--coffee);width:44px;height:44px;flex-shrink:0;border-radius:50%;font-size:21px}
+.nearby-card .muted{font-size:.85rem;overflow-wrap:anywhere}
+.nearby-card .button-row{margin-top:auto}
+.cafe-wifi{font-size:.77rem;color:var(--green)}
+.coffee-corner a:focus-visible{outline-offset:3px}
+@media(max-width:1050px){.skeleton-grid.media{grid-template-columns:repeat(3,minmax(0,1fr))}.coffee-layout{grid-template-columns:1fr}.coffee-delivery .button{width:auto}.nearby-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.coffee-intro{grid-template-columns:1fr;gap:14px;margin-bottom:25px}.coffee-art{min-height:210px}.coffee-teaser{flex-direction:column;align-items:start;padding:20px}.nearby-grid,.skeleton-grid.catalog{grid-template-columns:1fr}.skeleton-grid,.skeleton-grid.media{grid-template-columns:repeat(2,minmax(0,1fr))}.coffee-corner{padding-top:25px}.cafe-search .button{flex:1}.coffee-layout{gap:16px}}
+@media(prefers-reduced-motion:reduce){.cafe-app main>.wrap,.cafe-app main>.hero,.cafe-app main>.auth-layout,.skeleton-cover,.skeleton-lines span{animation:none}}

@@ -1,6 +1,7 @@
 // Page boundaries depend on the available paper area, not a fixed word count.
 // Keep offsets in words so changing font size or screen size preserves reading position.
-export function paginate(text, width, height, lineHeight, measure) {
+function* pageSteps(text, width, height, lineHeight, measure) {
+  let processed=0
   const rows = Math.max(1, Math.floor(height / lineHeight))
   const maxWidth = Math.max(1, width - 6)
   const pages = []
@@ -24,11 +25,34 @@ export function paginate(text, width, height, lineHeight, measure) {
       if (line && measure(candidate) > maxWidth) pushLine()
       line = line ? line + ' ' + word : word
       lineWords++
+      if(++processed%300===0)yield
     }
     if (line) pushLine()
   }
   pushPage()
   return pages
+}
+
+export function paginate(...args){
+  const work=pageSteps(...args)
+  let step=work.next()
+  while(!step.done)step=work.next()
+  return step.value
+}
+
+// Keep a resize or font change from blocking the UI for the entire novel.
+export async function paginateAsync(text,width,height,lineHeight,measure,cancelled=()=>false){
+  const work=pageSteps(text,width,height,lineHeight,measure)
+  while(!cancelled()){
+    const deadline=performance.now()+8
+    let step
+    do {
+      step=work.next()
+      if(step.done)return cancelled()?null:step.value
+    }while(performance.now()<deadline&&!cancelled())
+    await new Promise(resolve=>setTimeout(resolve,0))
+  }
+  return null
 }
 
 export function pageForOffset(pages, offset) {
