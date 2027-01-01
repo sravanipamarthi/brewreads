@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {Link} from 'react-router-dom'
+import {Link,useLocation as useRouteLocation} from 'react-router-dom'
 import {FiArrowRight,FiCoffee,FiMapPin,FiNavigation,FiExternalLink,FiSearch,FiWifi,FiCopy} from 'react-icons/fi'
 import {api} from '../lib/api'
 import {getCatalog} from '../lib/catalogCache'
@@ -25,6 +25,7 @@ function CafeCard({cafe}){
  </article>
 }
 export default function CoffeeCorner(){
+ const from=useRouteLocation().state?.from,returnBook=typeof from==='string'&&/^\/read\/\d+\/?$/.test(from) ? from : null
  const [area,A]=useState(''),[radius,R]=useState(8000),[status,S]=useState('checking'),[busy,B]=useState(false),[notice,N]=useState(''),[result,D]=useState(null),[mapQuery,Q]=useState('coffee shops near me')
  const mounted=useRef(true),request=useRef(0)
  useEffect(()=>{mounted.current=true;let active=true;getCatalog('/cafes/status').then(({data})=>{if(active)S(data.enabled?'ready':'disabled')}).catch(()=>{if(active)S('unavailable')});return()=>{active=false;mounted.current=false;request.current++}},[])
@@ -54,7 +55,7 @@ export default function CoffeeCorner(){
    lookup({area:text,radius},query,++request.current)
  }
  return <section className="wrap coffee-corner">
- <div className="coffee-intro"><div><p className="eyebrow">Coffee corner</p><h1>Good books.<br/>Better coffee.</h1><p className="muted">Find a quiet spot to read, or bring a little café comfort to your own reading nook.</p><Link className="read-link" to="/read-free">Back to the reading room <FiArrowRight/></Link></div><div className="coffee-art" style={{backgroundImage:'linear-gradient(0deg,#251a1480,#251a140a),url('+cafeImage+')'}}><div className="coffee-art-label"><FiCoffee/><span>Make time for yourself.</span></div></div></div>
+ <div className="coffee-intro"><div><p className="eyebrow">Coffee corner</p><h1>Good books.<br/>Better coffee.</h1><p className="muted">Find a quiet spot to read, or bring a little café comfort to your own reading nook.</p><Link className="read-link" to={returnBook||"/read-free"}>{returnBook?"Back to your book":"Back to the reading room"} <FiArrowRight/></Link></div><div className="coffee-art" style={{backgroundImage:'linear-gradient(0deg,#251a1480,#251a140a),url('+cafeImage+')'}}><div className="coffee-art-label"><FiCoffee/><span>Make time for yourself.</span></div></div></div>
  <div className="coffee-layout">
  <div>
  <section className="panel cafe-finder"><div><h2>Find a café</h2><p className="muted">Use your approximate location or enter a city, region and country.</p></div>

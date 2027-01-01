@@ -4,7 +4,7 @@ import {classics,parseText,readClassic} from '../lib/classics.js'
 import {mediaQuery} from '../routes/experience.js'
 import {searchCatalog} from '../lib/catalog.js'
 test('verified books catalog and reader reject arbitrary IDs',async()=>{
- assert.equal(classics.length,4)
+ assert.equal(classics.length,13)
  assert.equal(await readClassic('999999'),null)
  assert.equal(await readClassic('../secret'),null)
 })
@@ -29,4 +29,4 @@ test('book filters support ISBN, language, year and pagination using a consisten
  await searchCatalog('1234567890',{field:'isbn',year:'2000',language:'eng',page:2,preferOpen:true,http,googleKey:'mock'})
 })
 
-test('all four bundled source editions contain full book text and license',async()=>{for(const book of classics){const edition=await readClassic(book.id);assert(edition.text.length>100000);assert(edition.notice.includes('Project Gutenberg'));assert(edition.license.includes('Project Gutenberg'));}})
+test('all thirteen bundled source editions contain full book text and license',async()=>{for(const book of classics){const edition=await readClassic(book.id);assert(edition.text.length>100000);assert(edition.notice.includes('Project Gutenberg'));assert(edition.license.includes('Project Gutenberg'));}})

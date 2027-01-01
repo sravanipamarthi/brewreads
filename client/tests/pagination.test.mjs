@@ -7,7 +7,7 @@ const words = s => s.match(/\S+/g)||[]
 const content = pages => pages.flatMap(p=>p.lines.flatMap(l=>words(l.text)))
 const measure = s => [...s].length*9
 
-test('all four complete books survive desktop, small mobile and large-font pagination without losing words', async ()=>{
+test('all thirteen complete books survive desktop, small mobile and large-font pagination without losing words', async ()=>{
  for(const {id} of classics){
    const {text}=await readClassic(id)
    for(const [width,height,line] of [[480,510,28.5],[235,380,33],[180,110,33]]){

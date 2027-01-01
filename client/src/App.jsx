@@ -1,3 +1,4 @@
+import {authReturnPath} from './lib/returnPath'
 import {lazy,Suspense} from 'react'
 import { Routes, Route, Navigate, NavLink, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
@@ -29,16 +30,17 @@ function CafeApp(){
    <div className="nav-account">{user?<><Link to="/profile">{user.name?.split(' ')[0]||'Profile'}</Link><button className="text-button" onClick={()=>{logoutUser();navigate('/')}}>Sign out</button></>:<Link className="button small" to="/login">Sign in</Link>}</div>
   </header>}
   <main><Suspense fallback={<section className="wrap"><SkeletonGrid label="Opening room…" /></section>}><Routes>
-    <Route path="/" element={<Home/>}/><Route path="/login" element={user?<Navigate to={new URLSearchParams(location.search).get('next')==='discover'?'/discover':'/'} replace/>:<Auth/>}/><Route path="/signup" element={user?<Navigate to={new URLSearchParams(location.search).get('next')==='discover'?'/discover':'/'} replace/>:<Auth signup/>}/>
+    <Route path="/" element={<Home/>}/><Route path="/login" element={user?<Navigate to={authReturnPath(location.search)} replace/>:<Auth/>}/><Route path="/signup" element={user?<Navigate to={authReturnPath(location.search)} replace/>:<Auth signup/>}/>
     <Route path="/discover" element={<Discover/>} /><Route path="/books" element={guard(<Catalog/>)} />
     <Route path="/cafe" element={<Cafe/>}/><Route path="/read-free" element={<ReadFree/>}/><Route path="/read/:id" element={<Reader/>}/>
     <Route path="/reading" element={<Navigate to="/read-free" replace/>}/>
-    <Route path="/manhwa" element={guard(<Media key="manhwa" kind="manhwa"/>)} /><Route path="/anime" element={guard(<Media key="anime" kind="anime"/>)} />
+    <Route path="/manhwa" element={<Media key={'manhwa:'+(user?.id||'guest')} kind="manhwa"/>} /><Route path="/anime" element={<Media key={'anime:'+(user?.id||'guest')} kind="anime"/>} />
     <Route path="/shelf" element={guard(<Library/>)} /><Route path="/profile" element={guard(<Account/>)} />
     {['/mood','/mood-entry','/describe'].map(path=><Route key={path} path={path} element={<Navigate to="/discover" replace/>}/>)}
     <Route path="*" element={<Navigate to="/" replace/>}/>
   </Routes></Suspense></main>
   {!readerMode&&<footer className="cafe-footer"><span className="wordmark">brew<span>reads.</span></span><span>A little time for yourself.</span><Link to="/read-free">Free reading</Link><FiHeadphones aria-hidden="true"/></footer>}
+  {!/^\/cafe\/?$/.test(location.pathname)&&<Link to="/cafe" className="coffee-shortcut" title="Coffee Corner" aria-label="Open Coffee Corner" state={{from:readerMode?location.pathname:null}}><FiCoffee aria-hidden="true"/></Link>}
   <ListeningRoom key={user?.id||'guest'}/>
  </div>
 }
