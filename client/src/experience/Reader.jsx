@@ -1,10 +1,10 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {Link,useParams} from 'react-router-dom'
+import {Link,useParams,useSearchParams} from 'react-router-dom'
 import {FiArrowLeft,FiBookmark,FiX,FiChevronLeft,FiChevronRight,FiInfo} from 'react-icons/fi'
 import {api} from '../lib/api'
 import {getCatalog} from '../lib/catalogCache'
 import {useAuth} from '../context/AuthContext'
-import {message,getStored,store,https,author,Notice,Heading,useClassics,saveBook,SkeletonGrid} from './shared'
+import {message,getStored,store,https,author,Notice,Heading,useClassics,saveBook,matchClassic,SkeletonGrid} from './shared'
 import {paginateAsync,pageForOffset,legacyOffset} from './pagination'
 function Leaf({page,number,side,hidden=false}){
  return <div className={'paper-leaf '+side} aria-hidden={hidden||undefined}>
@@ -13,21 +13,31 @@ function Leaf({page,number,side,hidden=false}){
  </div>
 }
 export function Reader(){
- const {id}=useParams(),{user}=useAuth()
- return <BookReader key={(user?.id||'guest')+':'+id} id={id} user={user}/>
+ const {id}=useParams(),{user}=useAuth(),[params,setParams]=useSearchParams(),cloud=params.get('resume')==='cloud'
+ const consumeResume=()=>setParams(old=>{const next=new URLSearchParams(old);next.delete('resume');return next},{replace:true})
+ return <BookReader key={(user?.id||'guest')+':'+id} id={id} user={user} cloud={cloud} consumeResume={consumeResume}/>
 }
-function BookReader({id,user}){
+function BookReader({id,user,cloud,consumeResume}){
  const {books}=useClassics(),book=books.find(b=>b.id===id)
  const key='brewreads:page:'+(user?.id||'guest')+':'+id,offsetKey=key+':word'
- const [edition,I]=useState(null),[error,E]=useState(''),[loading,W]=useState(true),[offset,P]=useState(0),[font,F]=useState(()=>getStored('brewreads:reader-font',19)),[tone,T]=useState(()=>getStored('brewreads:reader-paper','paper')),[turn,A]=useState(null),[shelfMessage,M]=useState(''),[fit,Q]=useState(null)
+ const [edition,I]=useState(null),[error,E]=useState(''),[loading,W]=useState(true),[offset,P]=useState(0),[font,F]=useState(()=>getStored('brewreads:reader-font',19)),[tone,T]=useState(()=>getStored('brewreads:reader-paper','paper')),[turn,A]=useState(null),[shelfMessage,M]=useState(''),[fit,Q]=useState(null),[saving,V]=useState(false)
  const probe=useRef(null),timer=useRef(null),license=useRef(null),touch=useRef(null),turnLock=useRef(false)
  useEffect(()=>{
    let active=true
-   getCatalog('/experience/classics/'+encodeURIComponent(id)).then(({data})=>{
-     if(active){P(Math.max(0,Number((getStored(offsetKey,null)??legacyOffset(data.text,Number(getStored(key,0))||0)))||0));I(data)}
+   const cloudRequest=cloud&&user?api.get('/personal/bookmarks/'+encodeURIComponent(id)).then(({data})=>data.bookmark).catch(()=>null):Promise.resolve(null)
+   Promise.all([getCatalog('/experience/classics/'+encodeURIComponent(id)),cloudRequest]).then(([{data},bookmark])=>{
+     if(active){
+       const local=Math.max(0,Number(getStored(offsetKey,null)??legacyOffset(data.text,Number(getStored(key,0))||0))||0)
+       P(bookmark?.offset??local);I(data)
+       if(cloud){
+         if(!bookmark)M('Account bookmark unavailable. Opened the place saved on this device instead.')
+         else store(offsetKey,bookmark.offset)
+         consumeResume()
+       }
+     }
    }).catch(e=>{if(active)E(message(e))}).finally(()=>{if(active)W(false)})
    return()=>{active=false;clearTimeout(timer.current)}
- },[id,key,offsetKey])
+ },[id,key,offsetKey,user?.id])
  useLayoutEffect(()=>{
    if(!probe.current)return
    const element=probe.current
@@ -56,8 +66,8 @@ function BookReader({id,user}){
  const count=pages.length,step=fit?.step||2
  const pos=Math.floor(pageForOffset(pages,offset)/step)*step
  const total=pages[count-1]?.end||0
- const progress=total?Math.round((pages[Math.min(count-1,pos+step-1)]?.end||0)/total*100):0
- useEffect(()=>{if(count)store(offsetKey,offset)},[offsetKey,offset,count])
+ const progress=total?Math.floor((pages[Math.min(count-1,pos+step-1)]?.end||0)/total*100):0
+ useEffect(()=>{if(count){store(offsetKey,offset);store('brewreads:last-read:'+(user?.id||'guest'),{id})}},[offsetKey,offset,count,id,user?.id])
  useEffect(()=>{store('brewreads:reader-font',font);store('brewreads:reader-paper',tone)},[font,tone])
  useEffect(()=>{clearTimeout(timer.current);turnLock.current=false;A(null)},[fit,font])
  function finish(next){if(pages[next])P(pages[next].start);A(null);turnLock.current=false;clearTimeout(timer.current)}
@@ -76,7 +86,26 @@ function BookReader({id,user}){
    }
    window.addEventListener('keydown',handle);return()=>window.removeEventListener('keydown',handle)
  })
- async function save(){try{let {data}=await api.get('/books/shelf');let item=data.readings.find(b=>b.googleId==='pg:'+id);if(!item){const result=await saveBook(book);item=result.data.reading}await api.patch('/books/progress/'+item._id,{progress});M('Progress saved.')}catch(e){M(message(e))}}
+ async function save(){
+   if(saving||!count)return
+   V(true);M('')
+   const token=sessionStorage.getItem('token')
+   const sameSession=()=>sessionStorage.getItem('token')===token
+   let cloudSaved=false
+   try{
+     await api.put('/personal/bookmarks/'+encodeURIComponent(id),{offset:Math.min(total-1,Math.max(0,offset))})
+     cloudSaved=true
+     if(!sameSession())return
+     let {data}=await api.get('/books/shelf')
+     if(!sameSession())return
+     let item=data.readings.find(b=>b.googleId==='pg:'+id||matchClassic(b,[book]))
+     if(!item){const result=await saveBook(book);item=result.data.reading}
+     if(!sameSession())return
+     await api.patch('/books/progress/'+item._id,{progress})
+     M('Saved your place to your account and updated library progress.')
+   }catch(e){M(cloudSaved?'Account bookmark saved, but library progress could not be updated.':message(e))}
+   finally{V(false)}
+ }
  if(loading)return <section className="wrap" role="status"><SkeletonGrid label="Opening your book…" count={2}/></section>
  if(error||!edition)return <section className="wrap"><Heading title="Unable to open this edition"/><Notice>{error}</Notice><Link className="button" to="/read-free">Back to reading room</Link></section>
  const forward=turn?.direction===1
@@ -100,8 +129,8 @@ function BookReader({id,user}){
  </div>
  <div className="reader-status">
    <button className="reader-icon" title="Edition and license" aria-label="Edition and license" onClick={()=>license.current?.showModal()}><FiInfo/></button>
-   <div className="reader-progress" role="status"><span>{count?'Page '+(pos+1)+(step===2&&pos+1<count?'–'+(pos+2):'')+' of '+count:'Fitting pages…'}</span><progress value={progress} max="100" aria-label="Reading progress"/><small>{progress}% read · place saved on this device</small></div>
-   {user&&book?<button className="reader-icon" title="Save progress to library" aria-label="Save progress to library" disabled={!count} onClick={save}><FiBookmark/></button>:<Link className="reader-icon" title="Sign in to save" aria-label="Sign in to save" to="/login"><FiBookmark/></Link>}
+   <div className="reader-progress" role="status"><span>{count?'Page '+(pos+1)+(step===2&&pos+1<count?'–'+(pos+2):'')+' of '+count:'Fitting pages…'}</span><progress value={progress} max="100" aria-label="Reading progress"/><small>{progress}% read · {user?'Bookmark to sync':'Device place saved'}</small></div>
+   {user&&book?<button className="reader-icon" title="Save bookmark to account and update library" aria-label="Save bookmark to account and update library" disabled={!count||saving||!!turn} onClick={save}><FiBookmark/></button>:<Link className="reader-icon" title="Sign in to save" aria-label="Sign in to save" to="/login"><FiBookmark/></Link>}
  </div>
  {shelfMessage&&<button className="reader-toast" role="status" onClick={()=>M('')}>{shelfMessage} <FiX/></button>}
  <dialog className="reader-license" ref={license}><button className="text-button" onClick={()=>license.current?.close()}>Close <FiX/></button><h2>About this edition</h2><p>Project Gutenberg edition · Public domain in the USA; verify local copyright laws elsewhere.</p><a className="read-link" href={'https://www.gutenberg.org/ebooks/'+id} target="_blank" rel="noreferrer">Source edition</a> · <a className="read-link" href="https://www.gutenberg.org/policy/license" target="_blank" rel="noreferrer">Full license</a><details className="license"><summary>Original edition notices and license text</summary><pre>{edition.notice+'\n\n'+edition.license}</pre></details></dialog>

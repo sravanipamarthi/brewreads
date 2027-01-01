@@ -21,6 +21,9 @@ const ReadingSchema = new mongoose.Schema({
   type:        { type: String, enum: ['book', 'article'], default: 'book' },
   moodReason:  { type: String, default: '' },
   progress:    { type: Number, default: 0, min: 0, max: 100 },
+  favorite:    { type: Boolean, default: false },
+  rating:      { type: Number, default: 0, min: 0, max: 5 },
+  journal:     { type: String, default: '', maxlength: 2000 },
   savedAt:     { type: Date, default: Date.now },
 }, { timestamps: true })
  

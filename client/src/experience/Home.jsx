@@ -2,12 +2,14 @@ import {useState} from 'react'
 import {Link} from 'react-router-dom'
 import {FiArrowRight,FiBookOpen,FiBookmark,FiCoffee,FiFilm} from 'react-icons/fi'
 import {useAuth} from '../context/AuthContext'
+import {PersonalNook,usePersonalOverview} from './Personal'
 import cafeImage from '../assets/bookshop.jpg'
 import {Notice,Heading,useClassics,ClassicCard,SkeletonGrid} from './shared'
 export function Home(){
  const {user}=useAuth(), {books,error,loading}=useClassics()
- const [turn,setTurn]=useState(false)
+ const [turn,setTurn]=useState(false),overview=usePersonalOverview(user?.id)
  return <><section className="hero"><div className="hero-copy"><p className="eyebrow">Your digital reading café</p><h1>Stay a little.<br/>Read a <em>little more.</em></h1><p>A corner for the stories you love, the worlds you discover, and the music that makes you want to stay.</p><div className="button-row"><Link className="button" to="/read-free">Open a book <FiArrowRight/></Link><Link className="button secondary" to={user?'/discover':'/signup'}>{user?'Find your next story':'Make yourself at home'}</Link></div></div><div className="hero-art" style={{backgroundImage:'linear-gradient(0deg,#251a14a0,#251a140a),url('+cafeImage+')'}}><button className={'hero-book '+(turn?'turned':'')} onClick={()=>setTurn(v=>!v)} aria-label="Turn the illustrated book page"><div className="hero-leaf left"><small>BREWREADS</small><h2>Between<br/>the pages.</h2><p>Every story is a place to go.</p></div><div className="hero-leaf right"><FiCoffee/><p>Take a breath.<br/>There is no rush.</p><small>TURN THE PAGE ↗</small></div><div className="hero-flap"><span>One more page.</span></div></button></div></section>
+ <PersonalNook key={user?.id||'guest'} user={user} books={books} overview={overview}/>
  <section className="wrap home-section"><div className="section-row"><div><p className="eyebrow">The reading room</p><h2>Read something timeless.</h2></div><Link to="/read-free" className="read-link">Browse the collection <FiArrowRight/></Link></div><Notice>{error}</Notice>{loading?<SkeletonGrid label="Opening the collection…"/>:<div className="title-grid">{books.map((book,i)=><ClassicCard key={book.id} book={book} index={i}/>)}</div>}</section>
  <section className="wrap home-section"><div className="section-row"><div><p className="eyebrow">Explore</p><h2>Stories in every form.</h2></div></div><div className="explore-grid">{[['/books','Books','Find a novel for your next quiet evening.',FiBookOpen],['/manhwa','Manhwa','Discover worlds told in panels.',FiBookmark],['/anime','Anime','Find the next world to get lost in.',FiFilm]].map(([url,title,desc,Icon])=><Link className="explore-card" key={url} to={url}><Icon/><h3>{title}</h3><p>{desc}</p><FiArrowRight/></Link>)}</div></section><section className="wrap home-section"><Link className="coffee-teaser" to="/cafe"><div><p className="eyebrow">Coffee corner</p><h2>A little something to sip.</h2><p>Find a café nearby or order a treat for your next chapter.</p></div><span className="button"><FiCoffee/> Explore cafés <FiArrowRight/></span></Link></section></>
 }

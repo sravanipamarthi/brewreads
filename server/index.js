@@ -5,6 +5,7 @@ import dotenv from 'dotenv'
 import authRoutes from './routes/authRoutes.js'
 import bookRoutes from './routes/bookRoutes.js'
 import experienceRoutes from './routes/experience.js'
+import personalRoutes from './routes/personal.js'
 import cafeRoutes from './routes/cafes.js'
 import { pathToFileURL } from 'node:url'
 
@@ -30,6 +31,7 @@ app.use('/api/auth', authRoutes)
 app.use('/api/books', bookRoutes)
 app.use('/api/experience', experienceRoutes)
 app.use('/api/cafes', cafeRoutes)
+app.use('/api/personal', personalRoutes)
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error)
   res.status(error.status === 413 ? 413 : error.status === 400 ? 400 : 500).json({ message: 'Request could not be processed.' })

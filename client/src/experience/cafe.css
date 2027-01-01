@@ -128,3 +128,57 @@
 @media(max-width:1050px){.skeleton-grid.media{grid-template-columns:repeat(3,minmax(0,1fr))}.coffee-layout{grid-template-columns:1fr}.coffee-delivery .button{width:auto}.nearby-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.coffee-intro{grid-template-columns:1fr;gap:14px;margin-bottom:25px}.coffee-art{min-height:210px}.coffee-teaser{flex-direction:column;align-items:start;padding:20px}.nearby-grid,.skeleton-grid.catalog{grid-template-columns:1fr}.skeleton-grid,.skeleton-grid.media{grid-template-columns:repeat(2,minmax(0,1fr))}.coffee-corner{padding-top:25px}.cafe-search .button{flex:1}.coffee-layout{gap:16px}}
 @media(prefers-reduced-motion:reduce){.cafe-app main>.wrap,.cafe-app main>.hero,.cafe-app main>.auth-layout,.skeleton-cover,.skeleton-lines span{animation:none}}
+
+/* Personal reading nook and private library journal */
+.personal-nook{--nook-accent:#63734f}
+.personal-nook .section-row p{margin:7px 0 0}
+.full-nook{margin:6px 0 38px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+.nook-summary{display:grid;grid-template-columns:1.2fr .8fr 1fr;gap:15px;margin:15px 0}
+.nook-summary .panel{align-content:start;gap:10px;min-width:0;background:#fffaf1}
+.nook-heading{display:flex;gap:9px;align-items:center;color:var(--coffee)}
+.nook-heading svg{font-size:20px}
+.nook-summary h3,.nook-book h3{margin:0;font-size:1.35rem}
+.goal-number{font:2.65rem Georgia,serif;color:var(--green);line-height:1.1}
+.goal-number span{font-size:1.05rem;color:var(--muted)}
+.nook-summary progress,.nook-book progress,.library-progress progress{width:100%;height:8px;accent-color:var(--nook-accent)}
+.nook-summary p,.nook-summary small,.nook-summary .muted{margin:0;font-size:.83rem;line-height:1.5}
+.nook-summary small{color:var(--muted)}
+.nook-stats>div{display:flex;align-items:baseline;gap:10px;font-size:.88rem;color:var(--muted)}
+.nook-stats>div span{font:1.55rem Georgia,serif;color:var(--ink);min-width:28px}
+.genre-pills{display:flex;flex-wrap:wrap;gap:7px}
+.genre-pills a,.genre-pills button{display:inline-flex;align-items:center;gap:6px;background:#f5efe5;border:1px solid var(--line);color:var(--coffee);border-radius:18px;padding:8px 11px;font-size:.82rem}
+.genre-pills button.selected{background:#e0e5d8;border-color:#89957d;color:#3c5038}
+.nook-editor{display:grid;gap:14px;padding:20px;margin:16px 0;background:#fffaf1;border:1px solid var(--line);border-radius:12px}
+.nook-editor>label{max-width:220px}
+.nook-editor fieldset{border:0;padding:0;margin:0;min-width:0}
+.nook-editor legend{margin-bottom:10px;font-weight:600;font-size:.84rem}
+.nook-editor>.button{justify-self:start}
+.nook-resume{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0 0}
+.nook-resume>div:only-child{grid-column:1/-1}
+.nook-resume>div>h3{margin:0 0 12px}
+.nook-book{display:grid;grid-template-columns:85px minmax(0,1fr);gap:18px;padding:16px;background:var(--paper);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;align-items:center}
+.nook-book .cover{height:122px}
+.nook-book .cover-type span{font-size:.78rem}
+.nook-book .cover-type small{font-size:.55rem}
+.nook-book p{margin:5px 0}
+.nook-book .button-row{margin-top:10px}
+.nook-empty{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+.nook-empty>svg{font-size:27px;color:var(--coffee)}
+.nook-empty>div{flex:1;min-width:180px}
+.nook-empty h3,.nook-empty p{margin:3px 0}
+.library-heading .tabs{margin:0}
+.library-filters{display:grid;grid-template-columns:minmax(180px,2fr) 1fr 1fr;gap:12px;margin:16px 0}
+.library-entry-title{display:flex;align-items:start;justify-content:space-between;gap:8px}
+.favorite-button{display:grid;place-items:center;border-radius:50%;min-width:34px;height:34px;border:1px solid var(--line);background:#fffaf1;color:var(--coffee)}
+.favorite-button.selected{color:#9c5549;background:#f2ded4;border-color:#bd8173}
+.favorite-button.selected svg{fill:currentColor}
+.library-progress{display:flex;align-items:center;gap:8px;margin:8px 0}
+.library-progress progress{max-width:140px;accent-color:var(--green)}
+.library-progress small{white-space:nowrap;color:var(--muted)}
+.book-journal{border-top:1px solid var(--line);margin-top:15px;padding-top:12px;font-size:.85rem}
+.book-journal summary{cursor:pointer;color:var(--coffee);font-weight:600}
+.book-journal form{display:grid;gap:10px;margin:12px 0}
+.book-journal textarea{width:100%;min-height:95px}
+.book-journal .section-row{margin:0}
+@media(max-width:850px){.nook-summary{grid-template-columns:1fr 1fr}.nook-genres{grid-column:1/-1}}
+@media(max-width:600px){.nook-summary,.nook-resume,.library-filters{grid-template-columns:1fr}.nook-genres{grid-column:auto}.nook-book{grid-template-columns:66px minmax(0,1fr);gap:12px}.nook-book .cover{height:100px}.nook-summary .panel{padding:18px}.library-entry{grid-template-columns:75px minmax(0,1fr);gap:12px;padding:13px}.library-progress{flex-wrap:wrap}}
