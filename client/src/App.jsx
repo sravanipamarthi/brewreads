@@ -5,6 +5,7 @@ import { useAuth } from './context/AuthContext'
 import {Home,ReadFree} from './experience/Home'
 import {MoodProvider,useMood} from './experience/Mood'
 import {ListeningRoom} from './experience/ListeningRoom'
+import {ThemeProvider,ThemeToggle} from './experience/Theme'
 import {SkeletonGrid} from './experience/shared'
 const Catalog=lazy(()=>import('./experience/Catalog').then(m=>({default:m.Catalog})))
 const Discover=lazy(()=>import('./experience/Catalog').then(m=>({default:m.Discover})))
@@ -17,7 +18,7 @@ const Cafe=lazy(()=>import('./experience/CoffeeCorner'))
 import './experience/cafe.css'
 import { FiCoffee, FiHeadphones } from 'react-icons/fi'
 
-export default function App(){return <MoodProvider><CafeApp/></MoodProvider>}
+export default function App(){return <ThemeProvider><MoodProvider><CafeApp/></MoodProvider></ThemeProvider>}
 function CafeApp(){
  const {user,loading,logoutUser}=useAuth()
  const {selection}=useMood()
@@ -27,7 +28,7 @@ function CafeApp(){
  return <div className={'cafe-app'+(readerMode?' reader-mode':'')} data-atmosphere={selection||'default'}>
   {!readerMode&&<header className="cafe-nav"><Link className="wordmark" to="/"><FiCoffee/> brew<span>reads.</span></Link>
    <nav aria-label="Main navigation">{[['/','Home'],['/discover','Discover'],['/books','Books'],['/read-free','Read free'],['/manhwa','Manhwa'],['/anime','Anime'],['/cafe','Coffee corner'],['/shelf','My library']].map(([to,label])=><NavLink key={to} to={to} end={to==='/'}>{label}</NavLink>)}</nav>
-   <div className="nav-account">{user?<><Link to="/profile">{user.name?.split(' ')[0]||'Profile'}</Link><button className="text-button" onClick={()=>{logoutUser();navigate('/')}}>Sign out</button></>:<Link className="button small" to="/login">Sign in</Link>}</div>
+   <div className="nav-account"><ThemeToggle/>{user?<><Link to="/profile">{user.name?.split(' ')[0]||'Profile'}</Link><button className="text-button" onClick={()=>{logoutUser();navigate('/')}}>Sign out</button></>:<Link className="button small" to="/login">Sign in</Link>}</div>
   </header>}
   <main><Suspense fallback={<section className="wrap"><SkeletonGrid label="Opening room…" /></section>}><Routes>
     <Route path="/" element={<Home/>}/><Route path="/login" element={user?<Navigate to={authReturnPath(location.search)} replace/>:<Auth/>}/><Route path="/signup" element={user?<Navigate to={authReturnPath(location.search)} replace/>:<Auth signup/>}/>

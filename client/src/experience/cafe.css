@@ -234,3 +234,39 @@
 .mood-classics{grid-template-columns:repeat(3,minmax(0,240px))}
 @media(max-width:720px){.coffee-shortcut{bottom:12px;left:12px;width:44px;height:44px}.mood-classics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-height:500px) and (orientation:landscape){.reader-mode .coffee-shortcut{bottom:3px;width:32px;height:32px;font-size:18px}}
+
+/* Beta polish: café-wide espresso night palette, independent of reader paper. */
+.theme-toggle{display:grid;place-items:center;background:var(--paper);border:1px solid var(--line);color:var(--ink);border-radius:50%;width:38px;height:38px;flex-shrink:0;font-size:18px}
+.theme-toggle:hover{border-color:var(--room-accent)}
+.reader-controls .theme-toggle{align-self:end;width:34px;height:34px}
+:root[data-theme="dark"]{color-scheme:dark;color:#f2e7d8;background:#211b18;--ink:#f2e7d8;--muted:#c9bbae;--paper:#302824;--coffee:#79523d;--line:#59483e;--green:#aaba91}
+:root[data-theme="dark"] .cafe-app{--room:#211b18;--room-reader:#25211e;--room-accent:#dfb895;--room-soft:#392d27;color:var(--ink)}
+:root[data-theme="dark"] .cafe-app[data-atmosphere="romantic"]{--room:#281e22;--room-reader:#2e2327;--room-accent:#e4b1b7;--room-soft:#412f36}
+:root[data-theme="dark"] .cafe-app[data-atmosphere="calm"],:root[data-theme="dark"] .cafe-app[data-atmosphere="stressed"],:root[data-theme="dark"] .cafe-app[data-atmosphere="adventurous"]{--room:#20251f;--room-reader:#252a23;--room-accent:#bfcca6;--room-soft:#313b2e}
+:root[data-theme="dark"] .cafe-app[data-atmosphere="curious"],:root[data-theme="dark"] .cafe-app[data-atmosphere="focused"]{--room:#232627;--room-reader:#292c2d;--room-accent:#bccece;--room-soft:#333d3f}
+:root[data-theme="dark"] .cafe-app[data-atmosphere="melancholy"]{--room:#28232c;--room-reader:#2e2833;--room-accent:#d2b8dc;--room-soft:#43364a}
+:root[data-theme="dark"] .cafe-app[data-atmosphere="happy"]{--room:#2a2219;--room-reader:#30271e;--room-accent:#e5be83;--room-soft:#443525}
+:root[data-theme="dark"] :is(.cafe-nav,.filters,.explore-card,.mood-tile,.auth-layout,.listening,.nook-editor,.nook-summary .panel,.genre-pills a,.genre-pills button,.pagination button,.tabs button,.playlist-grid button,.custom-playlists button,.favorite-button){background:var(--paper);border-color:var(--line);color:var(--ink)}
+:root[data-theme="dark"] :is(.cafe-nav nav a,.eyebrow,.card-meta,.read-link,.text-button,.button.secondary,.wordmark span,.reason,.book-journal summary,.auth-form a,.cafe-symbol,.coffee-delivery>svg,.explore-card>svg,.nook-empty>svg,.empty svg,.auth-icon){color:var(--room-accent,#dfb895)}
+:root[data-theme="dark"] :is(label,.cafe-footer){color:var(--muted)}
+:root[data-theme="dark"] :is(input,select,textarea){background:#292320;border-color:var(--line);color:var(--ink)}
+:root[data-theme="dark"] :is(input,textarea)::placeholder{color:#b8a99a}
+:root[data-theme="dark"] :is(.coffee-teaser,.coffee-delivery,.cafe-symbol,.notice,.mood-listening-pick,.button.secondary:hover,.mood-tile.selected,.playlist-grid button.selected,.tabs button.selected,.genre-pills button.selected,.favorite-button.selected){background:var(--room-soft);border-color:var(--line);color:var(--ink)}
+:root[data-theme="dark"] .cafe-nav nav a.active{border-color:var(--room-accent);color:var(--ink)}
+:root[data-theme="dark"] .coffee-teaser:hover{background:var(--paper)}
+:root[data-theme="dark"] .button{border-color:#ad8468}
+:root[data-theme="dark"] .button.secondary{background:transparent;color:var(--room-accent)}
+:root[data-theme="dark"] :is(.skeleton-cover,.skeleton-lines span){background:#514339}
+:root[data-theme="dark"] .immersive-reader:not(.night){color:var(--ink)}
+:root[data-theme="dark"] .reader-mode:has(.immersive-reader.night){background:#302a26}
+:root[data-theme="dark"] .hero-copy>p:not(.eyebrow){color:var(--muted)}
+:root[data-theme="dark"] .hero-leaf small{color:#6e5844}
+:root[data-theme="dark"] .hero-leaf,.hero-flap{color:#52382b}
+.player-recovery{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.player-recovery .text-button{padding:0}
+.listening .player-actions{flex-wrap:wrap}
+.listening .auto-minimize{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:.8rem;margin:8px 0}
+.listening .auto-minimize input{width:16px;min-height:16px;height:16px;accent-color:var(--coffee)}
+:root[data-theme="dark"] :is(.nook-heading,.reader-mode .reader-toolbar>a){color:var(--room-accent)}
+:root[data-theme="dark"] :is(.page-arrow,.reader-icon){background:var(--paper);color:var(--room-accent);border-color:var(--line)}
+:root[data-theme="dark"] .theme-toggle:focus-visible{outline-color:#dfb895}

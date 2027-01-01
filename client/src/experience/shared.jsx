@@ -1,9 +1,9 @@
-import {useEffect,useState} from 'react'
+import {useState} from 'react'
 import {Link} from 'react-router-dom'
 import {FiArrowRight,FiBookOpen} from 'react-icons/fi'
 import {api} from '../lib/api'
-import {getCatalog} from '../lib/catalogCache'
-export const message=e=>e.response?.data?.message||'Something went wrong. Please try again.'
+import {freeCollection} from './freeCollection'
+export const message=e=>e.response?.data?.message||(e.code==='ECONNABORTED'?'The service took too long to respond. Please try again.':e.code==='ERR_NETWORK'?'Could not reach the server. Please check your connection or try again shortly.':'Something went wrong. Please try again.')
 export const getStored=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
 export const store=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch{/* private browsing */}}
 export const https=value=>{try{const u=new URL(value);return u.protocol==='https:'?u.href:null}catch{return null}}
@@ -12,7 +12,8 @@ export const author=b=>(b.authors||[]).join(', ')
 export function Notice({children}){return children?<p className="notice" role="status">{children}</p>:null}
 export function Heading({eyebrow,title,children}){return <div className="section-heading"><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{children&&<p className="muted">{children}</p>}</div>}
 export function Cover({book,index=0}){const [broken,setBroken]=useState(false);return <div className="cover" style={{background:themes[index%themes.length]}}>{!broken&&https(book.thumbnail||book.image)?<img src={https(book.thumbnail||book.image)} alt="" loading="lazy" onError={()=>setBroken(true)}/>:<div className="cover-type"><FiBookOpen/><span>{book.title}</span><small>{author(book)}</small></div>}</div>}
-export function useClassics(){const [books,setBooks]=useState([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);useEffect(()=>{let active=true;getCatalog('/experience/classics').then(({data})=>{if(active)setBooks(data.books)}).catch(e=>{if(active)setError(message(e))}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[]);return {books,error,loading}}
+// Bundled index gives immediate browsing, even while the free API wakes up.
+export function useClassics(){return {books:freeCollection,error:'',loading:false}}
 export function ClassicCard({book,index}){return <article className="title-card"><Link to={'/read/'+book.id}><Cover book={book} index={index}/><span className="card-meta">{book.genre} · {book.year}</span><h3>{book.title}</h3><p>{author(book)}</p><span className="read-link">Read free <FiArrowRight/></span></Link></article>}
 export const saveBook=(book,mood='cozy')=>api.post('/books/save',{...book,mood,authors:book.authors||[],type:'book'})
 export const matchClassic=(book,books)=>books.find(c=>book.googleId===c.googleId||((book.title||'').toLowerCase().replace(/[’']/g,'').split(':')[0]===c.title.toLowerCase().replace(/[’']/g,'')&&c.authors.some(a=>book.authors?.some(b=>a.toLowerCase().split(' ').sort().join(' ')===b.toLowerCase().replace(',','').split(' ').sort().join(' ')))))

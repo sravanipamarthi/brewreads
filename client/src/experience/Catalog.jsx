@@ -3,7 +3,7 @@ import {Link,useSearchParams} from 'react-router-dom'
 import {FiArrowRight,FiBookmark,FiSearch,FiCheck} from 'react-icons/fi'
 import {useAuth} from '../context/AuthContext'
 import {Atmosphere,MoodChoices,useMood} from './Mood'
-import {matchingClassics,moodProfile} from './moodProfiles'
+import {matchingClassics,moodProfile,suggestedMood} from './moodProfiles'
 import {api} from '../lib/api'
 import {getCatalog} from '../lib/catalogCache'
 import {message,https,author,Notice,Heading,Cover,useClassics,ClassicCard,saveBook,matchClassic,SkeletonGrid} from './shared'
@@ -32,24 +32,28 @@ export function Discover(){
  useEffect(()=>{if(!user){pending.current?.abort();W(false);B([]);N('');E('');F(false);D('')}},[user?.id])
  function reset(){pending.current?.abort();pending.current=null;W(false);B([]);N('');E('');F(false);R(null)}
  async function recommend(e){
-  e.preventDefault();if(!user||(!selection&&description.trim().length<3))return
-  reset();const controller=new AbortController();pending.current=controller;W(true)
+  e.preventDefault();if(!selection&&description.trim().length<3)return
+  reset();const localMood=selection||suggestedMood(description)
+   if(!selection&&localMood)choose(localMood)
+   R(localMood)
+   if(!user){F(true);N(localMood?'These free books are broad atmosphere matches, not personalized matches to every detail.':'Choose an atmosphere or describe a genre, such as romance, fantasy or mystery.');return}
+   const controller=new AbortController();pending.current=controller;W(true)
   try{
-   const {data}=await api.post('/books/recommend',{mood:selection||'auto',description:description.trim()},{signal:controller.signal})
+   const {data}=await api.post('/books/recommend',{mood:selection||'auto',description:description.trim()},{signal:controller.signal,timeout:25000})
    if(controller.signal.aborted)return
    const resolved=moodProfile(data.mood)?data.mood:null
    if(!selection&&resolved)choose(resolved)
    R(resolved);B(data.books||[]);N(data.aiNote||'Here are your catalog matches.');F(true)
-  }catch(e){if(!controller.signal.aborted)E(message(e))}
+  }catch(e){if(!controller.signal.aborted){E('Live recommendations could not be loaded. Your free atmosphere picks are still available below. Please try again.');F(true)}}
   finally{if(!controller.signal.aborted)W(false)}
  }
  const picks=matchingClassics(classicBooks,selection)
  return <section className="wrap discover-room"><Heading eyebrow="Discover your next read" title="What would feel right today?">Choose a reading atmosphere or tell us in your own words what kind of story you need.</Heading>
  <form onSubmit={recommend}><MoodChoices onChange={reset}/><Atmosphere id={selection} onClear={reset}/>
  <label className="description-field">{selection?'Anything else you’d like? (optional)':'Tell us what you’d like to read'}<textarea value={description} onChange={e=>{reset();D(e.target.value)}} maxLength={1000} placeholder="A comforting story, a slow-burn romance, a mystery without violence…"/></label>
- <p className="fineprint mood-privacy">Your description stays out of your profile and is sent to the recommendation service only when you request suggestions.</p>
- {user?<button className="button" disabled={busy||(!selection&&description.trim().length<3)}>{busy?'Finding real books…':'Find my next read'} <FiArrowRight/></button>:<div className="button-row"><Link to="/login?next=discover" className="button">Sign in for personalized matches <FiArrowRight/></Link><Link className="read-link" to="/read-free">Read free without an account <FiArrowRight/></Link></div>}</form>
- {busy?<div className="mood-results"><h2>Finding your next read…</h2><SkeletonGrid kind="catalog" label="Checking real books…"/></div>:<><Notice>{error}</Notice>{finished&&<div className="mood-results" role="region" aria-label="Recommendation results"><h2>{resultMood?moodProfile(resultMood).title:'Your book matches'}</h2><Notice>{note}</Notice>{books.length?<Results books={books} classicBooks={classicBooks} mood={resultMood||'cozy'}/>:<p>No verified matches this time. <Link className="read-link" to="/books">Try advanced book search <FiArrowRight/></Link></p>}</div>}</>}
+ <p className="fineprint mood-privacy">{user?'Your description stays out of your profile and is sent to the recommendation service only when you request suggestions.':'Browse free mood matches locally. Sign in to request personalized catalog recommendations.'}</p>
+ <div className="button-row"><button className="button" disabled={busy||(!selection&&description.trim().length<3)}>{busy?'Finding real books…':'Find my next read'} <FiArrowRight/></button>{!user&&<Link to="/login?next=discover" className="read-link">Sign in for personalized matches <FiArrowRight/></Link>}</div></form>
+ {busy?<div className="mood-results"><h2>Finding your next read…</h2><SkeletonGrid kind="catalog" label="Checking real books…"/></div>:<><Notice>{error}</Notice>{finished&&<div className="mood-results" role="region" aria-label="Recommendation results"><h2>{resultMood?moodProfile(resultMood).title:'Your book matches'}</h2><Notice>{note}</Notice>{books.length?<Results books={books} classicBooks={classicBooks} mood={resultMood||'cozy'}/>:!selection&&<p><Link className="read-link" to="/read-free">Browse all free books <FiArrowRight/></Link></p>}</div>}</>}
  {selection&&<section className="mood-results"><div className="section-row"><div><h2>Read right here</h2><p className="muted">{picks.length?'A few complete classics selected for this atmosphere, independent of any written preferences.':'Explore the full free collection; we don’t have a close mood match in our small collection yet.'}</p></div><Link className="read-link" to="/read-free">All free books <FiArrowRight/></Link></div>{classicsLoading?<SkeletonGrid count={2}/>:picks.length>0&&<div className="title-grid mood-classics">{picks.map((book,i)=><ClassicCard key={book.id} book={book} index={i}/>)}</div>}</section>}
  <div className="explore-grid discover-media"><Link className="explore-card" to="/manhwa"><h3>Explore manhwa</h3><p>Find stories by genre and status.</p></Link><Link className="explore-card" to="/anime"><h3>Explore anime</h3><p>Find your next watch by genre and score.</p></Link></div></section>
 }

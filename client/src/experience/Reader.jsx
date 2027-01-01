@@ -5,6 +5,7 @@ import {api} from '../lib/api'
 import {getCatalog} from '../lib/catalogCache'
 import {useAuth} from '../context/AuthContext'
 import {message,getStored,store,https,author,Notice,Heading,useClassics,saveBook,matchClassic,SkeletonGrid} from './shared'
+import {ThemeToggle,useTheme} from './Theme'
 import {paginateAsync,pageForOffset,legacyOffset} from './pagination'
 function Leaf({page,number,side,hidden=false}){
  return <div className={'paper-leaf '+side} aria-hidden={hidden||undefined}>
@@ -18,9 +19,10 @@ export function Reader(){
  return <BookReader key={(user?.id||'guest')+':'+id} id={id} user={user} cloud={cloud} consumeResume={consumeResume}/>
 }
 function BookReader({id,user,cloud,consumeResume}){
+ const {theme}=useTheme()
  const {books}=useClassics(),book=books.find(b=>b.id===id)
  const key='brewreads:page:'+(user?.id||'guest')+':'+id,offsetKey=key+':word'
- const [edition,I]=useState(null),[error,E]=useState(''),[loading,W]=useState(true),[offset,P]=useState(0),[font,F]=useState(()=>getStored('brewreads:reader-font',19)),[tone,T]=useState(()=>getStored('brewreads:reader-paper','paper')),[turn,A]=useState(null),[shelfMessage,M]=useState(''),[fit,Q]=useState(null),[saving,V]=useState(false)
+ const [edition,I]=useState(null),[error,E]=useState(''),[loading,W]=useState(true),[offset,P]=useState(0),[font,F]=useState(()=>getStored('brewreads:reader-font',19)),[tone,T]=useState(()=>getStored('brewreads:reader-paper',theme==='dark'?'night':'paper')),[turn,A]=useState(null),[shelfMessage,M]=useState(''),[fit,Q]=useState(null),[saving,V]=useState(false)
  const probe=useRef(null),timer=useRef(null),license=useRef(null),touch=useRef(null),turnLock=useRef(false)
  useEffect(()=>{
    let active=true
@@ -113,7 +115,7 @@ function BookReader({id,user,cloud,consumeResume}){
  const right=turn&&forward?turn.next+1:pos+1
  const front=forward?pos+step-1:pos,back=forward?turn?.next:turn?.next+step-1
  return <section className={'reader-wrap immersive-reader '+tone} style={{'--reading-size':font+'px'}}>
- <div className="reader-toolbar"><Link to="/read-free"><FiArrowLeft/> Collection</Link><div className="reader-title"><strong>{book?.title||'Reading room'}</strong><small>{book&&author(book)}</small></div><div className="reader-controls"><label>Text <select aria-label="Text size" value={font} onChange={e=>F(+e.target.value)}><option value="17">Small</option><option value="19">Medium</option><option value="22">Large</option></select></label><label>Paper <select aria-label="Paper color" value={tone} onChange={e=>T(e.target.value)}><option value="paper">Cream</option><option value="white">White</option><option value="night">Night</option></select></label></div></div>
+ <div className="reader-toolbar"><Link to="/read-free"><FiArrowLeft/> Collection</Link><div className="reader-title"><strong>{book?.title||'Reading room'}</strong><small>{book&&author(book)}</small></div><div className="reader-controls"><ThemeToggle/><label>Text <select aria-label="Text size" value={font} onChange={e=>F(+e.target.value)}><option value="17">Small</option><option value="19">Medium</option><option value="22">Large</option></select></label><label>Paper <select aria-label="Paper color" value={tone} onChange={e=>T(e.target.value)}><option value="paper">Cream</option><option value="white">White</option><option value="night">Night</option></select></label></div></div>
  <div className="reader-stage">
    <button className="page-arrow" aria-label="Previous page" title="Previous page (←)" onClick={()=>move(-1)} disabled={!count||!pos||!!turn}><FiChevronLeft/></button>
    <div className="open-book" aria-label="Open book" onTouchStart={e=>{touch.current=[e.touches[0].clientX,e.touches[0].clientY]}} onTouchEnd={e=>{if(!touch.current)return;const dx=e.changedTouches[0].clientX-touch.current[0],dy=e.changedTouches[0].clientY-touch.current[1];touch.current=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5&&!window.getSelection()?.toString())move(dx<0?1:-1)}}>
