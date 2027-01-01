@@ -1,57 +1,30 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, NavLink, Link, useNavigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
-import Navbar from './components/Navbar'
-import Landing from './pages/Landing'
-import Login from './pages/Login'
-import Signup from './pages/Signup'
-import MoodSelect from './pages/MoodSelect'
-import MoodEntryDirect from './pages/MoodEntryDirect'
-import Describe from './pages/Describe'
-import Books from './pages/Books'
-import Shelf from './pages/Shelf'
-import Reading from './pages/Reading'
+import { Home, Catalog, ReadFree, Reader, Discover, Media, Library, Account, Auth, ListeningRoom } from './experience/Experience'
+import './experience/cafe.css'
+import { FiCoffee, FiHeadphones } from 'react-icons/fi'
 
-function App() {
-  const { user, loading } = useAuth()
-
-  if (loading) return (
-    <div style={{
-      minHeight: '100vh',
-      background: '#06040e',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      color: 'rgba(200,170,110,0.6)',
-      fontSize: '18px',
-      fontFamily: 'Georgia, serif',
-      letterSpacing: '3px',
-    }}>
-      ☕ &nbsp; opening your world...
-    </div>
-  )
-
-  return (
-    <>
-      <Navbar />
-      <Routes>
-      {/* Landing — only for logged OUT users. Logged in → go to mood */}
-      <Route path="/" element={!user ? <Landing /> : <Navigate to="/mood" />} />
-
-      {/* Auth routes */}
-      <Route path="/login"   element={!user ? <Login />  : <Navigate to="/mood" />} />
-      <Route path="/signup"  element={!user ? <Signup /> : <Navigate to="/mood" />} />
-
-      {/* Protected routes */}
-      <Route path="/mood"       element={user ? <MoodSelect />      : <Navigate to="/login" />} />
-      <Route path="/mood-entry" element={user ? <MoodEntryDirect /> : <Navigate to="/login" />} />
-      <Route path="/describe"   element={user ? <Describe />        : <Navigate to="/login" />} />
-      <Route path="/books"      element={user ? <Books />           : <Navigate to="/login" />} />
-      <Route path="/reading"    element={user ? <Reading />         : <Navigate to="/login" />} />
-      <Route path="/shelf"      element={user ? <Shelf />           : <Navigate to="/login" />} />
-      <Route path="*" element={<Navigate to={user ? "/mood" : "/"} replace />} />
-    </Routes>
-    </>
-  )
+export default function App(){
+ const {user,loading,logoutUser}=useAuth()
+ const navigate=useNavigate()
+ if(loading)return <div className="loading-screen"><FiCoffee/> Opening the café…</div>
+ const guard=element=>user?element:<Navigate to="/login" replace/>
+ return <div className="cafe-app">
+  <header className="cafe-nav"><Link className="wordmark" to="/"><FiCoffee/> brew<span>reads.</span></Link>
+   <nav aria-label="Main navigation">{[['/','Home'],['/discover','Discover'],['/books','Books'],['/read-free','Read free'],['/manhwa','Manhwa'],['/anime','Anime'],['/shelf','My library']].map(([to,label])=><NavLink key={to} to={to} end={to==='/'}>{label}</NavLink>)}</nav>
+   <div className="nav-account">{user?<><Link to="/profile">{user.name?.split(' ')[0]||'Profile'}</Link><button className="text-button" onClick={()=>{logoutUser();navigate('/')}}>Sign out</button></>:<Link className="button small" to="/login">Sign in</Link>}</div>
+  </header>
+  <main><Routes>
+    <Route path="/" element={<Home/>}/><Route path="/login" element={user?<Navigate to="/" replace/>:<Auth/>}/><Route path="/signup" element={user?<Navigate to="/" replace/>:<Auth signup/>}/>
+    <Route path="/discover" element={guard(<Discover/>)} /><Route path="/books" element={guard(<Catalog/>)} />
+    <Route path="/read-free" element={<ReadFree/>}/><Route path="/read/:id" element={<Reader/>}/>
+    <Route path="/reading" element={<Navigate to="/read-free" replace/>}/>
+    <Route path="/manhwa" element={guard(<Media key="manhwa" kind="manhwa"/>)} /><Route path="/anime" element={guard(<Media key="anime" kind="anime"/>)} />
+    <Route path="/shelf" element={guard(<Library/>)} /><Route path="/profile" element={guard(<Account/>)} />
+    {['/mood','/mood-entry','/describe'].map(path=><Route key={path} path={path} element={<Navigate to="/discover" replace/>}/>)}
+    <Route path="*" element={<Navigate to="/" replace/>}/>
+  </Routes></main>
+  <footer className="cafe-footer"><span className="wordmark">brew<span>reads.</span></span><span>A little time for yourself.</span><Link to="/read-free">Free reading</Link><FiHeadphones aria-hidden="true"/></footer>
+  <ListeningRoom key={user?.id||'guest'}/>
+ </div>
 }
-
-export default App

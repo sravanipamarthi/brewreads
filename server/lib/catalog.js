@@ -31,7 +31,7 @@ const googleBook = item => {
     thumbnail: https(info.imageLinks?.thumbnail?.replace(/^http:/, 'https:')),
     previewLink: item.accessInfo?.viewability !== 'NO_PAGES' ? https(info.previewLink) : null,
     infoLink: 'https://books.google.com/books?id=' + encodeURIComponent(item.id),
-    categories: info.categories || [], type: 'book', source: 'Google Books'
+    year:parseInt(info.publishedDate)||null, languages:info.language?[info.language]:[], categories: info.categories || [], type: 'book', source: 'Google Books'
   }
 }
 const openBook = item => {
@@ -40,7 +40,7 @@ const openBook = item => {
     title: item.title, authors: item.author_name, description: '',
     thumbnail: Number.isInteger(item.cover_i) && item.cover_i > 0 ? 'https://covers.openlibrary.org/b/id/' + item.cover_i + '-M.jpg?default=false' : null,
     previewLink: null, infoLink: 'https://openlibrary.org' + item.key,
-    categories: [], type: 'book', source: 'Open Library'
+    year:item.first_publish_year||null,languages:item.language||[],categories:(item.subject||[]).slice(0,5), type: 'book', source: 'Open Library'
   }
 }
 const cache = new Map()
@@ -53,19 +53,19 @@ async function openSearch(params, http) {
   nextOpenRequest = available + 1100
   if (available > now) await new Promise(resolve => setTimeout(resolve, available - now))
   const { data } = await http.get('https://openlibrary.org/search.json', {
-    params: { ...params, limit: 12, fields: 'key,title,author_name,cover_i' },
+    params: { ...params, limit: 24, fields: 'key,title,author_name,cover_i,first_publish_year,language,subject' },
     timeout: 4500, headers: { 'User-Agent': 'BrewReads/1.0 (https://brewreads.vercel.app)' }
   })
   return (data.docs || []).map(openBook).filter(Boolean)
 }
-export async function searchCatalog(query, { field = 'all', author, http = axios, googleKey = process.env.GOOGLE_BOOKS_API_KEY } = {}) {
-  const key = JSON.stringify([query, field, author, Boolean(googleKey)])
+export async function searchCatalog(query, { field = 'all', author, year='', language='', page=1, preferOpen=false, http = axios, googleKey = process.env.GOOGLE_BOOKS_API_KEY } = {}) {
+  const key = JSON.stringify([query, field, author, year, language, page, preferOpen, Boolean(googleKey)])
   if (http === axios && cache.has(key) && cache.get(key).expires > Date.now()) return cache.get(key).books
   let books = []
   let googleSucceeded = false
-  if (googleKey) {
+  if (googleKey && !preferOpen && !year && !language && page===1) {
     try {
-      const prefix = { title: 'intitle:', author: 'inauthor:', genre: 'subject:', all: '' }[field]
+      const prefix = { title: 'intitle:', author: 'inauthor:', genre: 'subject:', isbn:'isbn:', all: '' }[field]
       const clean = s => String(s).replace(/["\\]/g, '')
       const q = field === 'all' ? clean(query) : prefix + '"' + clean(query) + '"'
       const { data } = await http.get('https://www.googleapis.com/books/v1/volumes', {
@@ -77,8 +77,10 @@ export async function searchCatalog(query, { field = 'all', author, http = axios
     } catch { /* Use a second catalog if the Google API is unavailable. */ }
   }
   if (!books.length || (author && !books.some(book => matchesBook(book, query, author)))) {
-    const params = field === 'title' ? { title: query } : field === 'author' ? { author: query } : field === 'genre' ? { subject: query } : { q: query }
+    const params = field === 'title' ? { title: query } : field === 'author' ? { author: query } : field === 'genre' ? { subject: query } : field === 'isbn' ? { isbn: query } : { q: query }
     if (author) params.author = author
+    params.page=page
+    if(year||language)params.q=[params.q||'',year?'first_publish_year:'+year:'',language?'language:'+language:''].filter(Boolean).join(' ')
     try { books = dedupeBooks([...books, ...await openSearch(params, http)]) }
     catch (error) { if (!googleSucceeded) throw error }
   }

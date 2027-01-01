@@ -7,10 +7,10 @@ import mongoose from 'mongoose'
 const moodGenres = { happy: 'humor', melancholy: 'fiction', cozy: 'cozy mystery', curious: 'science', adventurous: 'adventure', calm: 'nature', romantic: 'romance', focused: 'productivity', stressed: 'mindfulness' }
 
 export const searchBooks = async (req, res) => {
-  const { q, field = 'all' } = req.query
-  if (!isText(q, 2, 120) || !['all','title','author','genre'].includes(field)) return res.status(400).json({ message: 'Enter a book, author or genre (2–120 characters).' })
+  const { q, field = 'all', year='', language='', page='1' } = req.query
+  if (!isText(q, 2, 120) || !['all','title','author','genre','isbn'].includes(field) || typeof year!=='string' || (year&&!/^\d{4}$/.test(year)) || !['','eng','spa','fre','ger','jpn','kor','tel','hin'].includes(language) || !/^\d{1,2}$/.test(page) || +page<1 || +page>50) return res.status(400).json({ message: 'Enter a book, author or genre (2–120 characters).' })
   try {
-    const books = await searchCatalog(q.trim(), { field })
+    const books = await searchCatalog(q.trim(), { field, year, language, page:+page, preferOpen:true })
     res.json({ books })
   } catch {
     res.status(503).json({ message: 'The book catalog is temporarily unavailable. Please try again.' })
